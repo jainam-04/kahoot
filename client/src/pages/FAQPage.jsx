@@ -85,8 +85,15 @@ export default function FAQPage() {
 
   return (
     <AnimatedPage>
-      <ThemeBackground>
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-10 sm:py-16 text-left">
+      <div
+        className="min-h-screen w-full relative"
+        style={{
+          background: isLight ? 'linear-gradient(180deg, #F7F4FF 0%, #FAF8FF 50%, #FFFFFF 100%)' : undefined,
+          backgroundColor: isLight ? '#FFFFFF' : undefined,
+        }}
+      >
+        <ThemeBackground>
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-10 sm:py-16 text-left">
           
           {/* Back Navigation */}
           <div className="mb-8">
@@ -255,6 +262,7 @@ export default function FAQPage() {
 
         </div>
       </ThemeBackground>
+      </div>
     </AnimatedPage>
   );
 }

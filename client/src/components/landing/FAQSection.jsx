@@ -57,9 +57,10 @@ export default function FAQSection() {
   return (
     <section
       id="faq"
-      className="relative w-full py-16 sm:py-20 lg:py-24 px-4 sm:px-8 scroll-mt-20 overflow-hidden"
+      className="relative w-full py-16 sm:py-20 lg:py-[96px] px-4 sm:px-8 scroll-mt-20 overflow-hidden"
       style={{
-        background: 'linear-gradient(180deg, #FAF8FF 0%, #FAF6FF 50%, #FAF8FF 100%)',
+        background: 'linear-gradient(180deg, #F7F4FF 0%, #FAF8FF 50%, #FFFFFF 100%)',
+        backgroundColor: '#FFFFFF',
       }}
     >
       {/* Ambient soft decorative purple glow blooms from Figma */}
@@ -94,7 +95,7 @@ export default function FAQSection() {
         </motion.div>
 
         {/* FAQ Accordions Stack: 768px */}
-        <div className="w-full max-w-[768px] space-y-4 filter drop-shadow-[0px_0px_7px_rgba(0,0,0,0.06)]">
+        <div className="w-full max-w-[768px] space-y-4 filter drop-shadow-[0px_0px_7px_rgba(0,0,0,0.09)]">
           {faqs.map((faq, idx) => {
             const isOpen = openIndex === idx;
 
