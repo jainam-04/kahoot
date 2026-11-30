@@ -2,10 +2,12 @@ import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Gamepad2,
-  LayoutGrid,
   ShieldCheck,
   Headphones,
+  MapPin,
+  ExternalLink,
   Mail,
+  Phone,
   MessageSquare,
   FileText
 } from 'lucide-react';
@@ -30,12 +32,11 @@ export default function Footer() {
 
   return (
     <footer
-      className="relative w-full overflow-hidden transition-colors duration-300 pt-8 sm:pt-12 lg:pt-[80px]"
+      className="relative w-full overflow-hidden transition-colors duration-300 pt-6 sm:pt-10 lg:pt-20"
       style={{
         background: isLight
-          ? 'linear-gradient(180deg, #FFFFFF 0%, #FAF8FF 50%, rgba(237, 233, 254, 0.5) 100%)'
+          ? 'linear-gradient(180deg, #FAF8FF 0%, #FAF6FF 50%, rgba(237, 233, 254, 0.6) 100%)'
           : 'linear-gradient(180deg, #0B0E17 0%, #120F26 50%, #0B0914 100%)',
-        backgroundColor: isLight ? '#FFFFFF' : '#0B0E17',
       }}
     >
       {/* ========================================================
@@ -231,35 +232,50 @@ export default function Footer() {
           DESKTOP 4-COLUMN VIEW (>= 1024px)
           Full-width spacious Figma layout
           ======================================================== */}
-      <div className="hidden lg:block mx-auto max-w-[1184px] px-4 sm:px-6 lg:px-0 pb-10 sm:pb-14">
+      <div className="hidden lg:block mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8 pb-10 sm:pb-14">
         <div className="grid grid-cols-12 gap-8 items-start">
           
           {/* Column 1: Brand Info & Socials (Figma Col 1) */}
-          <div className="col-span-4 flex flex-col items-start pr-4">
+          <div className="col-span-4 flex flex-col items-start">
             <Link to="/" className="inline-flex items-center gap-2.5 mb-3 group">
-              <div className="w-9 h-9 bg-white rounded-xl shadow-[0px_4px_6px_-1px_rgba(168,85,247,0.25),0px_2px_4px_-2px_rgba(168,85,247,0.25)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <div className="w-10 h-10 bg-white rounded-xl shadow-[0px_4px_6px_-1px_rgba(168,85,247,0.25),0px_2px_4px_-2px_rgba(168,85,247,0.25)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                 <img
                   src="/gubbi-bird.png"
                   alt="Gubbi Logo"
-                  className="w-7 h-7 object-contain"
+                  className="w-8 h-8 object-contain"
                   onError={(e) => {
                     e.currentTarget.src = '/gubbi-logo.png';
                   }}
                 />
               </div>
-              <span className="font-['Inter'] font-extrabold text-[30px] leading-9 tracking-[-0.75px] text-[#0F172A] dark:text-white">
+              <span className="font-['Inter'] font-extrabold text-[28px] sm:text-[30px] tracking-[-0.75px] text-[#0F172A] dark:text-white">
                 Gubbi
               </span>
             </Link>
 
             {/* Tagline */}
-            <h5 className="font-['Inter'] font-semibold text-base leading-6 text-[#1E293B] dark:text-purple-200 mb-2">
+            <h5 className="font-['Inter'] font-semibold text-base text-[#1E293B] dark:text-purple-200 mb-1">
               Game. Quiz. Engage.
             </h5>
 
-            {/* Description matching Figma */}
-            <p className="font-['Inter'] text-sm leading-[23px] text-[#64748B] dark:text-slate-300 max-w-[342px] mb-5">
-              An interactive live quiz platform for educators, trivia hosts, and teams to create engaging multiplayer quiz experiences in seconds.
+            {/* Company Metadata Badge */}
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#551BF5] dark:text-purple-400 mb-3">
+              <span>GUBBI INC.</span>
+              <span>•</span>
+              <a
+                href="https://gubbi.gradezy.in"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:underline inline-flex items-center gap-1"
+              >
+                <span>gubbi.gradezy.in</span>
+                <ExternalLink className="w-3 h-3 opacity-75" />
+              </a>
+            </div>
+
+            {/* Description */}
+            <p className="font-['Inter'] text-sm leading-[23px] text-[#64748B] dark:text-slate-300 max-w-[340px] mb-5">
+              Interactive multiplayer arena for live classroom trivia, Kahoot-style speed scoring, instant PIN join, and automated participant reports.
             </p>
 
             {/* Social Icons (Rounded-xl soft buttons matching Figma) */}
@@ -316,155 +332,174 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* Column 2: Platform (Figma Col 2) */}
-          <div className="col-span-2 flex flex-col items-start">
+          {/* Column 2: EXPLORE PLATFORM (Figma Col 2) */}
+          <div className="col-span-3 flex flex-col items-start">
             <div className="flex items-center gap-2 mb-4">
               <Gamepad2 className="w-5 h-5 text-[#551BF5]" />
-              <h4 className="font-['Inter'] font-bold text-lg leading-7 tracking-[-0.45px] text-[#0F172A] dark:text-white">
-                Platform
+              <h4 className="font-['Inter'] font-bold text-base sm:text-lg tracking-[-0.45px] text-[#0F172A] dark:text-white">
+                EXPLORE PLATFORM
               </h4>
             </div>
 
-            <ul className="flex flex-col gap-3.5">
+            <ul className="flex flex-col gap-3">
               <li>
                 <Link
-                  to="/dashboard"
-                  className="group inline-flex items-center gap-2 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors"
+                  to="/about"
+                  className="group inline-flex items-center gap-2.5 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors"
                 >
-                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-0.5">›</span>
-                  <span>Create a Quiz</span>
+                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-1">›</span>
+                  <span>About Gubbi</span>
                 </Link>
               </li>
               <li>
-                <Link
-                  to="/join"
-                  className="group inline-flex items-center gap-2 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors"
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('#interactive-demo')}
+                  className="group inline-flex items-center gap-2.5 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors cursor-pointer text-left"
                 >
-                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-0.5">›</span>
-                  <span>Join with Game PIN</span>
-                </Link>
+                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-1">›</span>
+                  <span>Play Interactive Demo</span>
+                </button>
               </li>
               <li>
-                <Link
-                  to="/join"
-                  className="group inline-flex items-center gap-2 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors"
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('#how-it-works')}
+                  className="group inline-flex items-center gap-2.5 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors cursor-pointer text-left"
                 >
-                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-0.5">›</span>
-                  <span>Live Multiplayer</span>
-                </Link>
+                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-1">›</span>
+                  <span>How Gubbi Works</span>
+                </button>
               </li>
               <li>
                 <button
                   type="button"
                   onClick={() => handleNavClick('#pricing')}
-                  className="group inline-flex items-center gap-2 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors cursor-pointer text-left"
+                  className="group inline-flex items-center gap-2.5 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors cursor-pointer text-left"
                 >
-                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-0.5">›</span>
-                  <span>Leaderboards</span>
+                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-1">›</span>
+                  <span>Pricing &amp; Plans</span>
                 </button>
               </li>
               <li>
                 <Link
-                  to="/dashboard"
-                  className="group inline-flex items-center gap-2 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors"
+                  to="/join"
+                  className="group inline-flex items-center gap-2.5 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors"
                 >
-                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-0.5">›</span>
-                  <span>Host Controls</span>
+                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-1">›</span>
+                  <span>Join Game with PIN</span>
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Column 3: Resources (Figma Col 3) */}
+          {/* Column 3: HELP & POLICIES (Figma Col 3) */}
           <div className="col-span-2 flex flex-col items-start">
             <div className="flex items-center gap-2 mb-4">
-              <LayoutGrid className="w-5 h-5 text-[#551BF5]" />
-              <h4 className="font-['Inter'] font-bold text-lg leading-7 tracking-[-0.45px] text-[#0F172A] dark:text-white">
-                Resources
+              <ShieldCheck className="w-5 h-5 text-[#551BF5]" />
+              <h4 className="font-['Inter'] font-bold text-base sm:text-lg tracking-[-0.45px] text-[#0F172A] dark:text-white">
+                HELP &amp; POLICIES
               </h4>
             </div>
 
-            <ul className="flex flex-col gap-3.5">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => handleNavClick('#how-it-works')}
-                  className="group inline-flex items-center gap-2 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors cursor-pointer text-left"
-                >
-                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-0.5">›</span>
-                  <span>How It Works</span>
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => handleNavClick('#features')}
-                  className="group inline-flex items-center gap-2 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors cursor-pointer text-left"
-                >
-                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-0.5">›</span>
-                  <span>Use Cases</span>
-                </button>
-              </li>
-              <li>
-                <Link
-                  to="/about"
-                  className="group inline-flex items-center gap-2 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors"
-                >
-                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-0.5">›</span>
-                  <span>Tips for Quiz Hosts</span>
-                </Link>
-              </li>
+            <ul className="flex flex-col gap-3">
               <li>
                 <Link
                   to="/faq"
-                  className="group inline-flex items-center gap-2 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors"
+                  className="group inline-flex items-center gap-2.5 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors"
                 >
-                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-0.5">›</span>
-                  <span>Help Center</span>
+                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-1">›</span>
+                  <span>FAQ &amp; Knowledge Base</span>
                 </Link>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => handleNavClick('#faq')}
-                  className="group inline-flex items-center gap-2 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors cursor-pointer text-left"
+                <Link
+                  to="/privacy"
+                  className="group inline-flex items-center gap-2.5 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors"
                 >
-                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-0.5">›</span>
-                  <span>FAQs</span>
-                </button>
+                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-1">›</span>
+                  <span>Privacy Policy</span>
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/terms"
+                  className="group inline-flex items-center gap-2.5 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors"
+                >
+                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-1">›</span>
+                  <span>Terms and Conditions</span>
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/refund"
+                  className="group inline-flex items-center gap-2.5 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors"
+                >
+                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-1">›</span>
+                  <span>Refund Policy</span>
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/login"
+                  className="group inline-flex items-center gap-2.5 font-['Inter'] font-medium text-sm text-[#334155] dark:text-slate-300 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors"
+                >
+                  <span className="text-xs font-bold text-[#551BF5] transition-transform group-hover:translate-x-1">›</span>
+                  <span>Host Login / Register</span>
+                </Link>
               </li>
             </ul>
           </div>
 
-          {/* Column 4: Support & Contact (Figma Col 4) */}
-          <div className="col-span-4 flex flex-col items-start pl-4 w-full">
+          {/* Column 4: HEAD OFFICE & CONTACT (Figma Col 4) */}
+          <div className="col-span-3 flex flex-col items-start w-full">
             <div className="flex items-center gap-2 mb-4">
               <Headphones className="w-5 h-5 text-[#551BF5]" />
-              <h4 className="font-['Inter'] font-bold text-lg leading-7 tracking-[-0.45px] text-[#0F172A] dark:text-white">
-                Support &amp; Contact
+              <h4 className="font-['Inter'] font-bold text-base sm:text-lg tracking-[-0.45px] text-[#0F172A] dark:text-white">
+                HEAD OFFICE &amp; CONTACT
               </h4>
             </div>
 
-            <div className="flex flex-col gap-3 w-full">
+            {/* Pune Head Office Card Box */}
+            <div className="w-full rounded-2xl p-3.5 bg-[#EDE9FE]/70 dark:bg-purple-950/40 border border-[#DDD6FE] dark:border-purple-800/40 shadow-xs mb-3.5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#551BF5] dark:text-purple-300 mb-1">
+                <MapPin className="w-3.5 h-3.5 text-[#551BF5] shrink-0" />
+                <span>PUNE (HEAD OFFICE)</span>
+                <ExternalLink className="w-3 h-3 text-[#551BF5] opacity-70" />
+              </div>
+              <p className="text-xs text-[#334155] dark:text-slate-300 font-medium leading-relaxed pl-5">
+                305, City Vista, Kharadi, Pune 411014
+              </p>
+            </div>
+
+            {/* Contact links */}
+            <div className="flex flex-col gap-2.5 w-full">
               <a
                 href="mailto:info@fouriseindia.com"
-                className="inline-flex items-center gap-3 py-1 font-['Inter'] text-sm font-semibold text-[#1E293B] dark:text-slate-200 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors group"
+                className="inline-flex items-center gap-3 text-sm font-semibold text-[#1E293B] dark:text-slate-200 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors group"
               >
-                <Mail className="w-5 h-5 text-[#551BF5] shrink-0 group-hover:scale-110 transition-transform" />
+                <Mail className="w-4 h-4 text-[#551BF5] shrink-0 group-hover:scale-110 transition-transform" />
                 <span>info@fouriseindia.com</span>
               </a>
               <a
-                href="mailto:info@fouriseindia.com?subject=Gubbi%20Support%20Chat"
-                className="inline-flex items-center gap-3 py-1 font-['Inter'] text-sm font-semibold text-[#1E293B] dark:text-slate-200 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors group"
+                href="tel:+919527605805"
+                className="inline-flex items-center gap-3 text-sm font-semibold text-[#1E293B] dark:text-slate-200 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors group"
               >
-                <MessageSquare className="w-5 h-5 text-[#551BF5] shrink-0 group-hover:scale-110 transition-transform" />
-                <span>Chat with Support</span>
+                <Phone className="w-4 h-4 text-[#551BF5] shrink-0 group-hover:scale-110 transition-transform" />
+                <span>+91 95276 05805</span>
               </a>
+              <Link
+                to="/faq"
+                className="inline-flex items-center gap-3 text-sm font-semibold text-[#1E293B] dark:text-slate-200 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors group"
+              >
+                <MessageSquare className="w-4 h-4 text-[#551BF5] shrink-0 group-hover:scale-110 transition-transform" />
+                <span>Chat with Support</span>
+              </Link>
               <a
                 href="mailto:info@fouriseindia.com?subject=Gubbi%20Feedback"
-                className="inline-flex items-center gap-3 py-1 font-['Inter'] text-sm font-semibold text-[#1E293B] dark:text-slate-200 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors group"
+                className="inline-flex items-center gap-3 text-sm font-semibold text-[#1E293B] dark:text-slate-200 hover:text-[#551BF5] dark:hover:text-purple-300 transition-colors group"
               >
-                <FileText className="w-5 h-5 text-[#551BF5] shrink-0 group-hover:scale-110 transition-transform" />
+                <FileText className="w-4 h-4 text-[#551BF5] shrink-0 group-hover:scale-110 transition-transform" />
                 <span>Send Feedback</span>
               </a>
             </div>
@@ -480,11 +515,11 @@ export default function Footer() {
           viewBox="0 0 1440 96"
           preserveAspectRatio="none"
         >
-          {/* Back Lavender Wave Vector (opacity 0.5) */}
+          {/* Back Lavender Wave Vector (opacity 0.55) */}
           <path
             d="M 0,38 C 320,10 680,68 1040,24 C 1220,4 1360,32 1440,36 L 1440,96 L 0,96 Z"
             fill={isLight ? '#EDE9FE' : '#1E1B4B'}
-            fillOpacity={isLight ? 0.5 : 0.4}
+            fillOpacity={isLight ? 0.6 : 0.4}
           />
           {/* Front Solid Royal Purple Wave Vector */}
           <path
@@ -495,24 +530,35 @@ export default function Footer() {
       </div>
 
       {/* Solid Royal Purple Bottom Sub-footer */}
-      <div className="w-full bg-[#551BF5] dark:bg-[#4314D6] text-white py-5 sm:py-6 px-4 sm:px-8">
-        <div className="mx-auto max-w-[1184px] flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-          <p className="font-['Inter'] text-sm text-white font-normal">
-            © 2026 Gubbi. All rights reserved.
+      <div className="w-full bg-[#551BF5] dark:bg-[#4314D6] text-white py-3.5 sm:py-6 px-4 sm:px-8">
+        <div className="mx-auto max-w-[1240px] flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-4 text-center sm:text-left">
+          <p className="font-['Inter'] text-[11px] sm:text-sm text-white/95 font-normal">
+            © 2026 Gubbi Inc. · Gubbi. All rights reserved.
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-sm font-['Inter'] font-normal text-white/90">
-            <span className="text-white/40 hidden sm:inline">|</span>
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 text-[11px] sm:text-sm font-['Inter'] font-medium text-white/90">
+            <Link to="/about" className="hover:text-white transition-colors">
+              About Gubbi
+            </Link>
+            <span className="text-white/40">|</span>
+            <Link to="/faq" className="hover:text-white transition-colors">
+              FAQ
+            </Link>
+            <span className="text-white/40">|</span>
             <Link to="/privacy" className="hover:text-white transition-colors">
               Privacy Policy
             </Link>
             <span className="text-white/40">|</span>
             <Link to="/terms" className="hover:text-white transition-colors">
-              Terms of Service
+              Terms &amp; Conditions
             </Link>
             <span className="text-white/40">|</span>
-            <Link to="/privacy" className="hover:text-white transition-colors">
-              Cookie Policy
+            <Link to="/refund" className="hover:text-white transition-colors">
+              Refund Policy
+            </Link>
+            <span className="text-white/40 hidden sm:inline">|</span>
+            <Link to="/" className="hover:text-white transition-colors hidden sm:inline">
+              Gubbi
             </Link>
           </div>
         </div>
