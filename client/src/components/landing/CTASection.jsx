@@ -10,12 +10,13 @@ export default function CTASection() {
   return (
     <section 
       id="cta" 
-      className="relative w-full py-10 sm:py-16 lg:py-20 overflow-hidden"
+      className="relative w-full py-10 sm:py-12 lg:py-16 px-4 sm:px-8 lg:px-[88px] overflow-hidden bg-white"
       style={{
-        background: 'linear-gradient(180deg, #FAF8FF 0%, #FAF6FF 50%, #FAF8FF 100%)'
+        background: '#FFFFFF',
+        backgroundColor: '#FFFFFF',
       }}
     >
-      <div className="relative mx-auto max-w-[1280px] px-3 sm:px-6 lg:px-8">
+      <div className="relative mx-auto max-w-[1104px] w-full">
         {/* Ambient soft purple and cyan glow blooms */}
         <div
           className="absolute -top-16 -left-16 w-96 h-96 rounded-full pointer-events-none"
@@ -37,7 +38,7 @@ export default function CTASection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.6 }}
-          className="relative rounded-[24px] sm:rounded-[32px] p-5 sm:p-10 lg:p-14 overflow-hidden border border-[#F3E8FF] shadow-[0px_20px_25px_-5px_rgba(168,85,247,0.05),0px_8px_10px_-6px_rgba(168,85,247,0.05)]"
+          className="relative rounded-[24px] sm:rounded-[32px] p-6 sm:p-10 lg:p-12 overflow-hidden border border-[#F3E8FF] shadow-[0px_20px_25px_-5px_rgba(168,85,247,0.05),0px_8px_10px_-6px_rgba(168,85,247,0.05)]"
           style={{
             background: 'radial-gradient(91.8% 185.29% at 85% 30%, #F0E9FF 0%, #F8F5FF 50%, #FFFFFF 100%)',
           }}
