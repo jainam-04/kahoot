@@ -646,17 +646,17 @@ export default function CreateQuiz() {
               </div>
             </div>
 
-            {/* ─── UPPER SECTION: 3-PANEL ROW ─── */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+            {/* ─── UPPER SECTION: 3-COLUMN LAYOUT (All 3 in one line on desktop/laptop) ─── */}
+            <div className="flex flex-col lg:flex-row items-stretch gap-4 sm:gap-5 w-full">
 
-              {/* ─ COLUMN 1: QUIZ DETAILS PANEL (lg:col-span-3) ─ */}
-              <div className="lg:col-span-3 rounded-2xl bg-white border border-[#E2E8F0]/90 shadow-[0px_4px_20px_rgba(0,0,0,0.06),0px_1px_3px_rgba(0,0,0,0.04)] p-4 sm:p-5 text-left flex flex-col gap-4">
+              {/* ─ COLUMN 1: QUIZ DETAILS PANEL (width: 256px) ─ */}
+              <div className="w-full lg:w-[256px] xl:w-[260px] shrink-0 rounded-2xl bg-white border border-[#E2E8F0]/90 shadow-[0px_1px_2px_rgba(0,0,0,0.05)] p-4 sm:p-5 text-left flex flex-col gap-4">
                 {/* Panel Header */}
                 <div className="flex items-center gap-2.5 pb-0.5">
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#F0F9FF] flex items-center justify-center shrink-0">
                     <SlidersHorizontal className="w-4 h-4 text-[#0284C7]" />
                   </div>
-                  <h2 className="text-[15px] sm:text-[16px] font-bold text-[#0F172A] tracking-tight">Quiz Details</h2>
+                  <h2 className="text-[15px] sm:text-[16px] font-bold text-[#0F172A] tracking-[-0.4px]">Quiz Details</h2>
                 </div>
 
                 {/* Form Fields */}
@@ -741,39 +741,59 @@ export default function CreateQuiz() {
                 </div>
               </div>
 
-              {/* ─ COLUMN 2: QUIZ BACKGROUND SETTINGS (lg:col-span-5) ─ */}
-              <div className="lg:col-span-5 rounded-2xl bg-white border border-[#E2E8F0]/90 shadow-[0px_1px_2px_rgba(0,0,0,0.05)] p-4 sm:p-5 text-left flex flex-col gap-3.5">
+              {/* ─ COLUMN 2: QUIZ BACKGROUND SETTINGS (width: 422px) ─ */}
+              <div className="w-full lg:w-[410px] xl:w-[422px] shrink-0 rounded-2xl bg-white border border-[#E2E8F0]/90 shadow-[0px_1px_2px_rgba(0,0,0,0.05)] p-4 sm:p-5 text-left flex flex-col gap-3.5">
                 {/* Header */}
                 <div className="flex items-center gap-2.5 pb-0.5">
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#F0F9FF] flex items-center justify-center shrink-0">
                     <Image className="w-4 h-4 text-[#0284C7]" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-[15px] sm:text-[16px] font-bold text-[#0F172A] tracking-tight truncate">Background Settings</h2>
-                    <p className="text-[10px] sm:text-[11px] font-medium text-[#64748B] truncate">Configure visual backgrounds and styling.</p>
+                    <h2 className="text-[15px] sm:text-[16px] font-bold text-[#0F172A] tracking-[-0.4px] truncate">Quiz Background Settings</h2>
+                    <p className="text-[10px] sm:text-[11px] font-medium text-[#64748B] truncate">Configure global and question-specific visual styling.</p>
                   </div>
                 </div>
 
                 {/* Master Toggle Pill: Same background for all questions */}
                 <div className="flex items-center justify-between px-3.5 py-1.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0]/80">
-                  <span className="text-[11px] font-semibold text-[#334155]">Same background for all questions</span>
+                  <span className="text-[10px] sm:text-[11px] font-semibold text-[#334155]">Same background for all questions</span>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={useSameBgForAll}
                     onClick={() => setUseSameBgForAll(!useSameBgForAll)}
-                    style={{ width: '36px', height: '20px', minHeight: '20px', maxHeight: '20px' }}
-                    className={`relative inline-flex items-center w-[36px] h-[20px] p-[2px] min-h-0 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${useSameBgForAll ? 'bg-[#7C3AED]' : 'bg-[#CBD5E1]'
+                    style={{ width: '32px', height: '16px', minHeight: '16px', maxHeight: '16px' }}
+                    className={`relative inline-flex items-center w-[32px] h-[16px] p-[1px] min-h-0 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${useSameBgForAll ? 'bg-[#7C3AED]' : 'bg-[#CBD5E1]'
                       }`}
                   >
                     <span
-                      className={`pointer-events-none inline-block w-[16px] h-[16px] transform rounded-full bg-white shadow-xs transition-transform duration-200 ease-in-out ${useSameBgForAll ? 'translate-x-[16px]' : 'translate-x-0'
+                      className={`pointer-events-none inline-block w-[14px] h-[14px] transform rounded-full bg-white shadow-xs transition-transform duration-200 ease-in-out ${useSameBgForAll ? 'translate-x-[16px]' : 'translate-x-0'
                         }`}
                     />
                   </button>
                 </div>
 
-                {/* Drag and Drop Dropzone (Unified Option 2: All-in-one compartment with dual actions) */}
+                {/* Tab Selection Buttons: Upload Background vs Pexels Library */}
+                <div className="flex items-center gap-2.5 w-full">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex-1 h-[34px] px-3 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-[12px] font-semibold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition-all active:scale-[0.98]"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-white" />
+                    <span>Upload Background</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPexelsModal(true)}
+                    className="flex-1 h-[34px] px-3 rounded-xl bg-white border border-[#E9D5FF] hover:bg-[#FAF5FF] text-[#334155] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98]"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[#9333EA]" />
+                    <span>Pexels Library</span>
+                  </button>
+                </div>
+
+                {/* Drag and Drop Dropzone */}
                 <input
                   type="file"
                   accept="image/*"
@@ -786,7 +806,7 @@ export default function CreateQuiz() {
                   onDragOver={(e) => { e.preventDefault(); setBgDragActive(true); }}
                   onDragLeave={() => setBgDragActive(false)}
                   onDrop={handleDrop}
-                  className={`rounded-2xl border-2 border-dashed p-4 sm:p-5 flex flex-col items-center justify-center text-center transition-all ${bgDragActive
+                  className={`rounded-2xl border-2 border-dashed p-4 flex flex-col items-center justify-center text-center transition-all min-h-[135px] ${bgDragActive
                     ? 'border-[#7C3AED] bg-[#FAF5FF] scale-[1.01]'
                     : 'border-[#E9D5FF] bg-[#FCFBFE] hover:border-[#C084FC] hover:bg-[#FAF8FF]'
                     }`}
@@ -831,36 +851,25 @@ export default function CreateQuiz() {
                       </div>
                     </div>
                   ) : (
-                    <div className="space-y-1.5 w-full flex flex-col items-center">
-                      <div className="w-10 h-10 rounded-2xl bg-[#FAF5FF] border border-[#E9D5FF] flex items-center justify-center mx-auto text-[#7C3AED] shadow-xs">
-                        <Image className="w-5 h-5 text-[#7C3AED]" />
+                    <div className="space-y-1 w-full flex flex-col items-center py-1">
+                      <div className="w-9 h-9 rounded-xl bg-[#FAF5FF] border border-[#E9D5FF] flex items-center justify-center mx-auto text-[#7C3AED] shadow-2xs">
+                        <Image className="w-4 h-4 text-[#7C3AED]" />
                       </div>
                       <div>
-                        <p className="text-xs sm:text-[13px] font-bold text-[#1E293B]">
-                          Drag &amp; drop your background image here
+                        <p className="text-[12px] font-bold text-[#1E293B]">
+                          Drag and drop your image here
                         </p>
-                        <p className="text-[10.5px] text-[#94A3B8]">
-                          Supports JPG, PNG, or WebP
+                        <p className="text-[10px] text-[#94A3B8]">
+                          Supports JPG, PNG, or WebP formats
                         </p>
                       </div>
-                      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold text-[11px] sm:text-xs shadow-xs flex items-center gap-1.5 cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
-                        >
-                          <Upload className="w-3.5 h-3.5 shrink-0" />
-                          <span>Choose File</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowPexelsModal(true)}
-                          className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-white border border-[#E9D5FF] hover:bg-[#FAF5FF] text-[#7C3AED] font-bold text-[11px] sm:text-xs shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
-                        >
-                          <Sparkles className="w-3.5 h-3.5 text-[#9333EA] shrink-0" />
-                          <span>Pexels Library</span>
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="mt-2 px-4 py-1.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-semibold text-[12px] shadow-xs cursor-pointer transition-all active:scale-[0.98]"
+                      >
+                        Choose File
+                      </button>
                     </div>
                   )}
                 </div>
@@ -932,7 +941,7 @@ export default function CreateQuiz() {
                           onChange={(e) => updateBgSettings({ fit: e.target.value })}
                           className="w-full py-1 px-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[10.5px] font-medium text-[#1E293B] focus:outline-none focus:border-[#7C3AED]"
                         >
-                          <option value="cover">Cover</option>
+                          <option value="cover">Cover (Default)</option>
                           <option value="contain">Contain</option>
                           <option value="fill">Fill</option>
                         </select>
@@ -962,7 +971,7 @@ export default function CreateQuiz() {
                           onChange={(e) => updateBgSettings({ gradient: e.target.value })}
                           className="w-full py-1 px-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[10.5px] font-medium text-[#1E293B] focus:outline-none focus:border-[#7C3AED]"
                         >
-                          <option value="none">None</option>
+                          <option value="none">No Gradient</option>
                           <option value="subtle">Subtle Dark</option>
                           <option value="vibrant">Vibrant Dark</option>
                           <option value="purple">Purple Vignette</option>
@@ -973,15 +982,15 @@ export default function CreateQuiz() {
                       <button
                         type="button"
                         onClick={() => updateBgSettings({ lightOverlay: !bgSettings.lightOverlay })}
-                        className={`py-1 px-2 rounded-lg border flex items-center justify-between text-[10px] font-semibold cursor-pointer transition-colors ${bgSettings.lightOverlay
+                        className={`h-7 px-2 rounded-lg border flex items-center justify-between text-[10px] font-semibold cursor-pointer transition-colors ${bgSettings.lightOverlay
                           ? 'bg-[#FAF5FF] border-[#E9D5FF] text-[#6D28D9]'
                           : 'bg-[#F1F5F9] border-[#E2E8F0] text-[#475569]'
                           }`}
                       >
-                        <span className="truncate mr-1">Overlay</span>
-                        <div className={`w-3.5 h-3.5 rounded flex items-center justify-center text-white shrink-0 ${bgSettings.lightOverlay ? 'bg-[#7C3AED]' : 'border border-[#CBD5E1] bg-white'
+                        <span className="truncate mr-1">Light Overlay</span>
+                        <div className={`w-[18px] h-[18px] rounded flex items-center justify-center text-white shrink-0 ${bgSettings.lightOverlay ? 'bg-[#7C3AED]' : 'border border-[#CBD5E1] bg-white'
                           }`}>
-                          {bgSettings.lightOverlay && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                          {bgSettings.lightOverlay && <Check className="w-3 h-3 stroke-[3]" />}
                         </div>
                       </button>
                     </div>
@@ -989,8 +998,8 @@ export default function CreateQuiz() {
                 </div>
               </div>
 
-              {/* ─ COLUMN 3: LIVE QUIZ PREVIEW PANEL (lg:col-span-4) ─ */}
-              <div className="lg:col-span-4 rounded-2xl bg-white border border-[#E2E8F0]/90 shadow-[0px_1px_2px_rgba(0,0,0,0.05)] p-4 sm:p-5 text-left flex flex-col gap-3">
+              {/* ─ COLUMN 3: LIVE QUIZ PREVIEW PANEL (flex-1) ─ */}
+              <div className="w-full lg:flex-1 min-w-[280px] rounded-2xl bg-white border border-[#E2E8F0]/90 shadow-[0px_1px_2px_rgba(0,0,0,0.05)] p-4 sm:p-5 text-left flex flex-col gap-3">
                 {/* Header & Device Switcher */}
                 <div className="flex items-center justify-between">
                   <h2 className="text-[13px] sm:text-[14px] font-bold text-[#0F172A] tracking-tight">Live Quiz Preview</h2>
