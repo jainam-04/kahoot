@@ -436,11 +436,10 @@ export default function Navbar() {
               <div className="flex md:hidden items-center gap-2 shrink-0">
                 <Link
                   to="/login"
-                  className={`px-3 py-1.5 rounded-full text-xs font-['Inter'] font-bold border transition-all active:scale-95 whitespace-nowrap shadow-2xs ${
-                    isLight
-                      ? 'border-purple-200 bg-purple-50/70 text-[#551BF5] hover:bg-purple-100 hover:border-purple-300'
-                      : 'border-purple-500/30 bg-purple-950/40 text-purple-200 hover:bg-purple-900/50'
-                  }`}
+                  className={`px-3 py-1.5 rounded-full text-xs font-['Inter'] font-bold border transition-all active:scale-95 whitespace-nowrap shadow-2xs ${isLight
+                    ? 'border-purple-200 bg-purple-50/70 text-[#551BF5] hover:bg-purple-100 hover:border-purple-300'
+                    : 'border-purple-500/30 bg-purple-950/40 text-purple-200 hover:bg-purple-900/50'
+                    }`}
                 >
                   Login
                 </Link>
@@ -496,44 +495,44 @@ export default function Navbar() {
               backdropFilter: 'blur(20px)'
             }}
           >
-          {navLinks.map((link) => (
-            <button
-              key={link.label}
-              onClick={() => handleNavClick(link.hash)}
-              className={`w-full text-left px-4 py-3 rounded-xl text-sm font-extrabold transition-colors cursor-pointer flex items-center justify-between ${link.highlight ? 'bg-primary/10 border border-primary/25 text-primary' : ''
-                }`}
-              style={link.highlight ? {} : { color: 'var(--text-main)' }}
-            >
-              <span>{link.label}</span>
-              {link.highlight && (
-                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-secondary/20 text-secondary border border-secondary/30">
-                  30s Quiz
-                </span>
-              )}
-            </button>
-          ))}
+            {navLinks.map((link) => (
+              <button
+                key={link.label}
+                onClick={() => handleNavClick(link.hash)}
+                className={`w-full text-left px-4 py-3 rounded-xl text-sm font-extrabold transition-colors cursor-pointer flex items-center justify-between ${link.highlight ? 'bg-primary/10 border border-primary/25 text-primary' : ''
+                  }`}
+                style={link.highlight ? {} : { color: 'var(--text-main)' }}
+              >
+                <span>{link.label}</span>
+                {link.highlight && (
+                  <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-secondary/20 text-secondary border border-secondary/30">
+                    30s Quiz
+                  </span>
+                )}
+              </button>
+            ))}
 
-          <div className="flex flex-col gap-2.5 pt-3 border-t" style={{ borderColor: isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)' }}>
-            <Link
-              to="/login"
-              onClick={closeMobile}
-              className={`w-full text-center py-3 rounded-xl border text-sm font-extrabold ${isLight
-                ? 'border-purple-300 text-purple-950 hover:bg-purple-50'
-                : 'border-white/20 text-white hover:bg-white/10'
-                }`}
-            >
-              Login
-            </Link>
-            <Link
-              to="/register"
-              onClick={closeMobile}
-              className="btn-premium btn-primary-gradient w-full text-center py-3 rounded-xl text-sm font-extrabold text-white shadow-premium-glow flex items-center justify-center gap-2"
-            >
-              <span>Sign Up as Host</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div className="flex flex-col gap-2.5 pt-3 border-t" style={{ borderColor: isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)' }}>
+              <Link
+                to="/login"
+                onClick={closeMobile}
+                className={`w-full text-center py-3 rounded-xl border text-sm font-extrabold ${isLight
+                  ? 'border-purple-300 text-purple-950 hover:bg-purple-50'
+                  : 'border-white/20 text-white hover:bg-white/10'
+                  }`}
+              >
+                Login
+              </Link>
+              <Link
+                to="/register"
+                onClick={closeMobile}
+                className="btn-premium btn-primary-gradient w-full text-center py-3 rounded-xl text-sm font-extrabold text-white shadow-premium-glow flex items-center justify-center gap-2"
+              >
+                <span>Sign Up as Host</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
-        </div>
         </>
       )}
 

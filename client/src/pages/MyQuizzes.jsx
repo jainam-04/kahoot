@@ -360,76 +360,129 @@ export default function MyQuizzes() {
                   </p>
                 </div>
               </div>
-
-              {/* Right: Primary Action Button */}
-              <Link
-                to="/quiz/create"
-                className="px-3.5 py-2 sm:px-5 sm:py-3 rounded-xl sm:rounded-2xl bg-[#6222F5] hover:bg-[#5015E0] text-white font-bold text-xs sm:text-[14px] shadow-[0px_10px_15px_-3px_rgba(98,34,245,0.3)] flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap shrink-0"
-              >
-                <Plus className="w-4 h-4 stroke-[2.5]" />
-                <span>Create Quiz</span>
-              </Link>
             </div>
 
-            {/* Section - Overview Banner (Side-by-side on both mobile & desktop) */}
-            <section className="w-full rounded-2xl sm:rounded-[32px] bg-gradient-to-r from-[#F3F0FE] via-[#EDE7FE] to-[#F4EEFD] border border-[#E8E1FB] p-4 sm:px-8 sm:py-6 shadow-[0px_2px_15px_rgba(0,0,0,0.04)] relative overflow-hidden flex items-center justify-between gap-4 text-left">
+            {/* Section - Overview Banner (Exact Figma Specs & Artwork) */}
+            <section className="w-full rounded-[24px] sm:rounded-[32px] bg-[linear-gradient(102.5deg,#F3F0FE_0%,#EDE7FE_45%,#F4EEFD_100%)] border border-[#E8E1FB] p-4 sm:p-6 lg:px-8 lg:py-6 min-h-[170px] relative overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-5 sm:gap-6 text-left">
 
-              {/* Decorative Bottom Wave Image from Figma */}
+              {/* Decorative Subtle Wave Graphic along bottom */}
               <img
                 src="/my-quizzes-wave.png"
                 alt=""
                 aria-hidden="true"
-                className="absolute bottom-0 left-0 right-0 w-full h-[55px] sm:h-[75px] md:h-[85px] object-fill pointer-events-none select-none z-0"
+                className="absolute bottom-0 left-0 right-0 w-full h-[60px] sm:h-[78px] object-fill pointer-events-none select-none z-0 opacity-40"
               />
 
-              {/* Left Side: Document Icon & Collection Count */}
-              <div className="flex flex-wrap items-center gap-3 sm:gap-5 z-10 min-w-0">
+              {/* Left Container: Document Icon, Collection Count & Primary Action Button */}
+              <div className="flex flex-wrap items-center gap-4 sm:gap-6 md:gap-[35px] z-10 min-w-0">
+                {/* Document Icon Container */}
                 <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl bg-[#DFD6FB] shadow-[inset_0px_2px_4px_rgba(0,0,0,0.05)] flex items-center justify-center shrink-0">
-                  <FileText className="w-6 h-6 sm:w-8 sm:h-8 text-[#6222F5] stroke-[2]" />
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" className="w-6 h-6 sm:w-8 sm:h-8 stroke-[#6222F5] stroke-[2.2]">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" strokeLinecap="round" strokeLinejoin="round" />
+                    <polyline points="14 2 14 8 20 8" strokeLinecap="round" strokeLinejoin="round" />
+                    <line x1="16" y1="13" x2="8" y2="13" strokeLinecap="round" />
+                    <line x1="16" y1="17" x2="8" y2="17" strokeLinecap="round" />
+                    <polyline points="10 9 9 9 8 9" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 </div>
-                <div className="min-w-0">
-                  <span className="text-xs sm:text-[14px] font-medium text-[#6B7280] block truncate">Your quiz collection</span>
-                  <span className="text-xl sm:text-[30px] font-extrabold text-[#161427] tracking-tight leading-tight block mt-0.5">
+
+                {/* Text: Label & Quiz Count */}
+                <div className="flex flex-col items-start gap-0.5 sm:gap-1 min-w-0">
+                  <span className="font-['Inter'] font-medium text-xs sm:text-[14px] leading-5 text-[#6B7280] block truncate">
+                    Your quiz collection
+                  </span>
+                  <span className="font-['Inter'] font-extrabold text-2xl sm:text-[30px] leading-9 text-[#161427] tracking-[-0.75px] block truncate">
                     {totalCount} {totalCount === 1 ? 'quiz' : 'quizzes'}
                   </span>
                 </div>
+
+                {/* Button - Right: Primary Action (+ Create a Quiz) */}
+                <Link
+                  to="/quiz/create"
+                  className="h-10 sm:h-[44px] px-4 sm:px-5 rounded-xl sm:rounded-2xl bg-[#6222F5] hover:bg-[#5015E0] text-white font-['Inter'] font-bold text-xs sm:text-[14px] leading-5 shadow-[0px_10px_15px_-3px_rgba(98,34,245,0.3),0px_4px_6px_-4px_rgba(98,34,245,0.3)] flex items-center gap-2 transition-all active:scale-95 whitespace-nowrap shrink-0"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <span>Create a Quiz</span>
+                </Link>
               </div>
 
               {/* Right Side: Decorative 3D Checklist & Game Controller Vector Graphics */}
-              <div className="relative w-24 h-20 sm:w-56 sm:h-32 flex items-center justify-end shrink-0 z-10 scale-75 sm:scale-100 origin-right">
-                {/* Floating Sparkles */}
-                <span className="absolute top-1 left-2 sm:top-2 sm:left-6 text-[#8B5CF6] text-xs sm:text-sm select-none">✦</span>
-                <span className="absolute bottom-2 left-0 sm:bottom-4 sm:left-4 text-[#8B5CF6] text-xs sm:text-base select-none">✦</span>
+              <div className="relative w-28 h-20 sm:w-44 sm:h-28 md:w-[246px] md:h-[144px] flex items-center justify-end shrink-0 z-10 self-end md:self-center">
+                <svg
+                  viewBox="0 0 256 144"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-full h-full overflow-visible select-none drop-shadow-[0px_1px_2px_rgba(0,0,0,0.05)]"
+                >
+                  {/* Floating Ray Accents (Top-Left of Clipboard) */}
+                  <g>
+                    <path d="M 44 32 L 52 38" stroke="#8B5CF6" strokeWidth="2.8" strokeLinecap="round" />
+                    <path d="M 36 46 L 47 48" stroke="#8B5CF6" strokeWidth="2.8" strokeLinecap="round" />
+                    <path d="M 42 61 L 51 56" stroke="#8B5CF6" strokeWidth="2.8" strokeLinecap="round" />
+                  </g>
 
-                {/* 3D Clipboard Graphic */}
-                <div className="w-16 h-20 sm:w-20 sm:h-24 bg-white border-2 border-[#8B5CF6]/50 rounded-xl sm:rounded-2xl shadow-md transform rotate-[18deg] flex flex-col justify-between p-2 pt-2.5 relative">
-                  <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-6 h-2 bg-[#8B5CF6] border border-white rounded-full" />
-                  <div className="space-y-1.5 pt-1">
-                    <div className="flex items-center gap-1">
-                      <div className="w-2 h-2 rounded-full bg-[#EDE9FE] border border-[#6222F5] flex items-center justify-center text-[5px] text-[#6222F5] font-black">✓</div>
-                      <div className="h-1 w-7 sm:w-9 bg-[#E2DCFD] rounded-full" />
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <div className="w-2 h-2 rounded-full bg-[#EDE9FE] border border-[#6222F5] flex items-center justify-center text-[5px] text-[#6222F5] font-black">✓</div>
-                      <div className="h-1 w-6 sm:w-8 bg-[#E2DCFD] rounded-full" />
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <div className="w-2 h-2 rounded-full bg-[#EDE9FE] border border-[#6222F5] flex items-center justify-center text-[5px] text-[#6222F5] font-black">✓</div>
-                      <div className="h-1 w-5 sm:w-7 bg-[#E2DCFD] rounded-full" />
-                    </div>
-                  </div>
-                </div>
+                  {/* Clipboard Group (Rotated 20deg) */}
+                  <g transform="translate(68, 20) rotate(20)">
+                    {/* White Board Card */}
+                    <rect x="0" y="0" width="76" height="102" rx="14" fill="#FFFFFF" stroke="#DFD6FB" strokeWidth="2.2" />
 
-                {/* Purple Game Controller Overlay */}
-                <div className="absolute right-0 bottom-0 sm:right-2 sm:bottom-1 w-16 h-11 sm:w-20 sm:h-14 bg-[#6222F5] rounded-xl sm:rounded-2xl shadow-lg transform rotate-[8deg] flex items-center justify-center border-2 border-[#5015E0]">
-                  <div className="flex items-center justify-between w-full px-2 sm:px-2.5">
-                    <div className="w-3 h-3 sm:w-3.5 sm:h-3.5 bg-[#EDE9FE] rounded-xs flex items-center justify-center text-[6px] sm:text-[7px] text-[#6222F5] font-black">+</div>
-                    <div className="flex items-center gap-1">
-                      <span className="w-1 sm:w-1.5 h-1 sm:h-1.5 rounded-full bg-[#C4B5FD]" />
-                      <span className="w-1 sm:w-1.5 h-1 sm:h-1.5 rounded-full bg-[#C4B5FD]" />
-                    </div>
-                  </div>
-                </div>
+                    {/* Top Clip */}
+                    <rect x="23" y="-5.5" width="30" height="11.5" rx="5" fill="#6222F5" />
+                    <rect x="27.5" y="-2" width="21" height="5.5" rx="2.75" fill="#EDE9FE" />
+
+                    {/* Checklist Item 1 */}
+                    <g transform="translate(11, 20)">
+                      <path d="M 2 8 L 6 12 L 14 3" fill="none" stroke="#6222F5" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                      <rect x="18" y="5" width="38" height="6" rx="3" fill="#E2DCFD" />
+                    </g>
+
+                    {/* Checklist Item 2 */}
+                    <g transform="translate(11, 43)">
+                      <path d="M 2 8 L 6 12 L 14 3" fill="none" stroke="#6222F5" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                      <rect x="18" y="5" width="38" height="6" rx="3" fill="#E2DCFD" />
+                    </g>
+
+                    {/* Checklist Item 3 */}
+                    <g transform="translate(11, 66)">
+                      <path d="M 2 8 L 6 12 L 14 3" fill="none" stroke="#6222F5" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                      <rect x="18" y="5" width="32" height="6" rx="3" fill="#E2DCFD" />
+                    </g>
+                  </g>
+
+                  {/* Game Controller Group (Rotated 10deg) */}
+                  <g transform="translate(136, 66) rotate(10)">
+                    {/* 3D Bottom Edge / Shadow Bevel */}
+                    <path
+                      d="M 12 16 C 12 8 20 4 34 4 L 62 4 C 76 4 84 8 84 16 C 84 23 81 32 78 40 C 75 49 65 51 58 44 L 52 38 C 49 35 47 35 44 38 L 38 44 C 31 51 21 49 18 40 C 15 32 12 23 12 16 Z"
+                      fill="#5015E0"
+                      transform="translate(0, 3.5)"
+                    />
+
+                    {/* Main Controller Face Body */}
+                    <path
+                      d="M 12 16 C 12 8 20 4 34 4 L 62 4 C 76 4 84 8 84 16 C 84 23 81 32 78 40 C 75 49 65 51 58 44 L 52 38 C 49 35 47 35 44 38 L 38 44 C 31 51 21 49 18 40 C 15 32 12 23 12 16 Z"
+                      fill="#6222F5"
+                    />
+
+                    {/* Left Directional D-Pad (+) */}
+                    <g transform="translate(23, 17)">
+                      <rect x="3.5" y="0" width="4" height="12" rx="1.5" fill="#EDE9FE" />
+                      <rect x="-0.5" y="4" width="12" height="4" rx="1.5" fill="#EDE9FE" />
+                    </g>
+
+                    {/* Center Indicator Dots */}
+                    <circle cx="46" cy="21" r="1.3" fill="#C4B5FD" />
+                    <circle cx="50" cy="21" r="1.3" fill="#C4B5FD" />
+
+                    {/* Right Diamond Buttons (A, B, X, Y) */}
+                    <g transform="translate(68, 21)">
+                      <circle cx="0" cy="-5" r="2.2" fill="#C4B5FD" />
+                      <circle cx="-5" cy="0" r="2.2" fill="#C4B5FD" />
+                      <circle cx="5" cy="0" r="2.2" fill="#C4B5FD" />
+                      <circle cx="0" cy="5" r="2.2" fill="#C4B5FD" />
+                    </g>
+                  </g>
+                </svg>
               </div>
             </section>
 
