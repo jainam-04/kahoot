@@ -532,9 +532,23 @@ export default function Footer() {
       {/* Solid Royal Purple Bottom Sub-footer */}
       <div className="w-full bg-[#551BF5] dark:bg-[#4314D6] text-white py-3.5 sm:py-6 px-4 sm:px-8">
         <div className="mx-auto max-w-[1240px] flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-4 text-center sm:text-left">
-          <p className="font-['Inter'] text-[11px] sm:text-sm text-white/95 font-normal">
-            © 2026 Gubbi Inc. · Gubbi. All rights reserved.
-          </p>
+          <div className="flex flex-col gap-0.5">
+            <p className="font-['Inter'] text-[11px] sm:text-sm text-white/95 font-normal">
+              © 2026 Gubbi Inc. · Gubbi. All rights reserved.
+            </p>
+            <p className="font-['Inter'] text-[11px] sm:text-xs text-white/85 font-normal">
+              Developed and owned by{' '}
+              <a
+                href="https://fouriseindia.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-white underline underline-offset-2 hover:text-purple-100 transition-colors"
+              >
+                Fourise Software Solutions Private Limited
+                <ExternalLink className="inline w-3 h-3 ml-1 -mt-0.5 opacity-80" aria-hidden="true" />
+              </a>
+            </p>
+          </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 text-[11px] sm:text-sm font-['Inter'] font-medium text-white/90">
             <Link to="/about" className="hover:text-white transition-colors">
