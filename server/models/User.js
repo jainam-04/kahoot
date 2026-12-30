@@ -71,6 +71,15 @@ const userSchema = new mongoose.Schema({
         ref: 'Payment',
         default: null
     },
+    isCompanyAccount: {
+        type: Boolean,
+        default: false
+    },
+    companyNote: {
+        type: String,
+        default: '',
+        trim: true
+    },
     resetPasswordToken: {
         type: String
     },

@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
@@ -26,9 +28,12 @@ function createMockRes() {
 }
 
 test('Result creation concurrency, getMyResults dedup, and cleanup script', async (t) => {
+    const dbPath = path.join(__dirname, '..', '.mms-tmp', `results-${process.pid}-${Date.now()}`);
+    fs.mkdirSync(dbPath, { recursive: true });
     const mongod = await MongoMemoryServer.create({
         instance: {
-            launchTimeout: 60000
+            launchTimeout: 60000,
+            dbPath
         }
     });
     await mongoose.connect(mongod.getUri());
@@ -37,6 +42,7 @@ test('Result creation concurrency, getMyResults dedup, and cleanup script', asyn
     t.after(async () => {
         await mongoose.disconnect();
         await mongod.stop();
+        fs.rmSync(dbPath, { recursive: true, force: true });
     });
 
     const host = await User.create({

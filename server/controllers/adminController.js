@@ -508,3 +508,92 @@ exports.getUserSubscriptionAudit = async (req, res) => {
         res.status(500).json({ success: false, message: error.message });
     }
 };
+
+// @desc    Get all internal company accounts with unlimited quiz privileges
+// @route   GET /api/admin/company-accounts
+exports.getCompanyAccounts = async (req, res) => {
+    try {
+        const companyUsers = await User.find({ isCompanyAccount: true }, '-password -securityAnswer')
+            .sort({ updatedAt: -1, createdAt: -1 })
+            .lean();
+
+        const data = await Promise.all(companyUsers.map(async (u) => {
+            const [quizCount, sessionCount] = await Promise.all([
+                Quiz.countDocuments({ createdBy: u._id }),
+                GameSession.countDocuments({ hostId: u._id })
+            ]);
+            return {
+                ...u,
+                quizCount,
+                sessionCount
+            };
+        }));
+
+        res.status(200).json({
+            success: true,
+            count: data.length,
+            data
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+// @desc    Create or promote an internal company account to unlimited quizzes (no expiry)
+// @route   POST /api/admin/company-accounts
+exports.addCompanyAccount = async (req, res) => {
+    try {
+        const { email, name, password, planTier, companyNote } = req.body || {};
+        const result = await subscriptionService.grantCompanyUnlimitedAccount({
+            email,
+            name,
+            password,
+            planTier: planTier || 'enterprise',
+            companyNote,
+            adminUserId: req.user._id
+        });
+
+        res.status(result.created ? 201 : 200).json({
+            success: true,
+            created: result.created,
+            message: result.created
+                ? 'Company unlimited account created successfully.'
+                : 'Existing account promoted to Company Unlimited successfully.',
+            user: result.user,
+            subscription: result.subscription
+        });
+    } catch (error) {
+        res.status(error.statusCode || 500).json({
+            success: false,
+            code: error.code || 'COMPANY_ACCOUNT_ERROR',
+            message: error.message
+        });
+    }
+};
+
+// @desc    Revoke company unlimited privileges from an account (keeps quizzes & results)
+// @route   DELETE /api/admin/company-accounts/:userId
+exports.removeCompanyAccount = async (req, res) => {
+    try {
+        const reason = String(req.body?.reason || 'Company unlimited access revoked by SuperAdmin').trim();
+        const subscription = await subscriptionService.revokeCompanyUnlimitedAccount({
+            targetUserId: req.params.userId,
+            adminUserId: req.user._id,
+            reason
+        });
+
+        res.status(200).json({
+            success: true,
+            message: 'Company unlimited access revoked. Quizzes and match history preserved.',
+            subscription
+        });
+    } catch (error) {
+        res.status(error.statusCode || 500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};

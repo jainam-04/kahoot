@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
@@ -87,9 +89,12 @@ function createMockCashfreeClient(overrides = {}) {
 }
 
 test('Cashfree Payment & Subscription Lifecycle Integration Suite', async (t) => {
+    const dbPath = path.join(__dirname, '..', '.mms-tmp', `cashfree-${process.pid}-${Date.now()}`);
+    fs.mkdirSync(dbPath, { recursive: true });
     const mongod = await MongoMemoryServer.create({
         instance: {
-            launchTimeout: 60000
+            launchTimeout: 60000,
+            dbPath
         }
     });
     await mongoose.connect(mongod.getUri());
@@ -114,6 +119,7 @@ test('Cashfree Payment & Subscription Lifecycle Integration Suite', async (t) =>
         process.env = prevEnv;
         await mongoose.disconnect();
         await mongod.stop();
+        fs.rmSync(dbPath, { recursive: true, force: true });
     });
 
     await t.test('validatePaymentConfig enforces strict sandbox vs production isolation', () => {
@@ -502,5 +508,66 @@ test('Cashfree Payment & Subscription Lifecycle Integration Suite', async (t) =>
         assert.equal(updatedPayment.status, 'COMPLETED');
         assert.equal(updatedPayment.fulfillmentStatus, 'COMPLETED');
         assert.equal((await User.findById(user._id)).planTier, 'pro');
+    });
+
+    await t.test('SuperAdmin Company Unlimited Accounts: create, promote existing user, enforce unlimited quizzes, and revoke', async () => {
+        const superAdmin = await User.findOne({ role: 'superadmin' })
+            || await User.create({ name: 'SA', email: 'sa-company@test.com', password: 'password123', role: 'superadmin' });
+
+        // 1. Create a brand new internal company account directly
+        const createdRes = await subscriptionService.grantCompanyUnlimitedAccount({
+            email: 'events@fouriseindia.com',
+            name: 'Fourise Events',
+            password: 'securePassword123',
+            planTier: 'enterprise',
+            companyNote: 'Fourise Internal Events',
+            adminUserId: superAdmin._id
+        });
+        assert.equal(createdRes.created, true);
+        assert.equal(createdRes.user.isCompanyAccount, true);
+        assert.equal(createdRes.subscription.planTier, 'enterprise');
+        assert.equal(createdRes.subscription.subscriptionEndDate, null);
+        assert.equal(createdRes.subscription.limits.maxQuizzes, null);
+
+        // 2. Promote an existing free user who already has 5 quizzes -> 6th quiz creation now passes
+        const existingHost = await User.create({
+            name: 'Team Host',
+            email: 'teamhost@fouriseindia.com',
+            password: 'password123'
+        });
+        for (let i = 1; i <= 5; i++) {
+            await Quiz.create({
+                title: `Company Quiz ${i}`,
+                createdBy: existingHost._id,
+                questions: [{ questionText: 'Q?', options: ['A', 'B', 'C', 'D'], correctAnswer: 0 }]
+            });
+        }
+
+        const promotedRes = await subscriptionService.grantCompanyUnlimitedAccount({
+            email: 'teamhost@fouriseindia.com',
+            planTier: 'pro',
+            companyNote: 'Engineering Team',
+            adminUserId: superAdmin._id
+        });
+        assert.equal(promotedRes.created, false);
+        assert.equal(promotedRes.user.isCompanyAccount, true);
+        assert.equal(promotedRes.subscription.limits.maxQuizzes, null);
+
+        let allow6th = false;
+        await enforceQuizCreationLimit({ user: promotedRes.user }, createMockRes(), () => { allow6th = true; });
+        assert.equal(allow6th, true);
+
+        // 3. Revoke company access -> reverts to Free and restricts creating a 6th quiz while preserving existing 5
+        const revokedSub = await subscriptionService.revokeCompanyUnlimitedAccount({
+            targetUserId: existingHost._id,
+            adminUserId: superAdmin._id
+        });
+        assert.equal(revokedSub.planTier, 'free');
+        assert.equal(revokedSub.isCompanyAccount, false);
+
+        const resBlockedAfterRevoke = createMockRes();
+        await enforceQuizCreationLimit({ user: await User.findById(existingHost._id) }, resBlockedAfterRevoke, () => {});
+        assert.equal(resBlockedAfterRevoke.statusCode, 403);
+        assert.equal(await Quiz.countDocuments({ createdBy: existingHost._id }), 5);
     });
 });

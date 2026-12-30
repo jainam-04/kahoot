@@ -17,7 +17,10 @@ const {
     getPaymentsList,
     reconcileAdminPayment,
     manageUserSubscription,
-    getUserSubscriptionAudit
+    getUserSubscriptionAudit,
+    getCompanyAccounts,
+    addCompanyAccount,
+    removeCompanyAccount
 } = require('../controllers/adminController');
 const { protect, superAdminOnly } = require('../middleware/authMiddleware');
 
@@ -26,6 +29,11 @@ router.use(protect, superAdminOnly);
 
 // Super Admin Overview
 router.get('/stats', getAdminOverviewStats);
+
+// Company Unlimited Internal Accounts
+router.get('/company-accounts', getCompanyAccounts);
+router.post('/company-accounts', addCompanyAccount);
+router.delete('/company-accounts/:userId', removeCompanyAccount);
 
 // Database collections read routes
 router.get('/hosts', getHostsList);

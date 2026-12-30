@@ -729,11 +729,13 @@ export default function Settings() {
                       </div>
                       <p className="text-xs text-[#64748B] mt-0.5">
                         {proActive
-                          ? `${effectiveUser?.billingCycle === 'yearly' ? 'Annual' : 'Monthly'} pass · ${
-                              effectiveUser?.subscriptionEndDate
-                                ? `Valid until ${formatDateShort(effectiveUser.subscriptionEndDate)}`
-                                : 'Active subscription'
-                            }`
+                          ? effectiveUser?.isCompanyAccount
+                            ? 'Company Unlimited Account · Never Expires'
+                            : `${effectiveUser?.billingCycle === 'yearly' ? 'Annual' : 'Monthly'} pass · ${
+                                effectiveUser?.subscriptionEndDate
+                                  ? `Valid until ${formatDateShort(effectiveUser.subscriptionEndDate)}`
+                                  : 'Active subscription'
+                              }`
                           : `${formatQuotaLabel(effectiveUser?.limits?.maxQuizzes ?? 5, 'quizzes')} · ${formatQuotaLabel(effectiveUser?.limits?.maxPlayersPerGame ?? 20, 'players/room')}`}
                       </p>
                     </div>
@@ -779,7 +781,11 @@ export default function Settings() {
                     </div>
                     <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80">
                       <span className="text-[10px] font-bold uppercase text-slate-400">Valid Until</span>
-                      <p className="text-sm font-extrabold text-emerald-700 mt-0.5">{formatDateShort(effectiveUser?.subscriptionEndDate)}</p>
+                      <p className="text-sm font-extrabold text-emerald-700 mt-0.5">
+                        {effectiveUser?.subscriptionEndDate
+                          ? formatDateShort(effectiveUser.subscriptionEndDate)
+                          : (effectiveUser?.isCompanyAccount ? 'Never Expires' : 'Active')}
+                      </p>
                     </div>
                   </div>
                 )}

@@ -200,11 +200,16 @@ async function getEffectiveUserSubscription(userOrId, { persistExpiry = true } =
 
     const planDoc = await getPlanDocumentByTier(planTier, planId);
     const limits = resolvePlanLimits(planDoc, planTier);
+    const isCompanyAccount = Boolean(user.isCompanyAccount);
 
     const isPaidActive =
         planTier !== 'free' &&
         (subscriptionStatus === 'active' || subscriptionStatus === 'cancelled') &&
         (!subscriptionEndDate || new Date(subscriptionEndDate).getTime() > now.getTime());
+
+    if (isCompanyAccount && isPaidActive) {
+        limits.maxQuizzes = null;
+    }
 
     return {
         planTier,
@@ -215,6 +220,8 @@ async function getEffectiveUserSubscription(userOrId, { persistExpiry = true } =
         subscriptionStartDate,
         subscriptionEndDate,
         cancelAtPeriodEnd,
+        isCompanyAccount,
+        companyNote: user.companyNote || '',
         limits,
         features: planDoc.features || [],
         isPro: isPaidActive && (planTier === 'pro' || planTier === 'enterprise'),
@@ -238,6 +245,8 @@ function buildAuthUserPayload(user, subscriptionInfo) {
         subscriptionStartDate: subscriptionInfo.subscriptionStartDate,
         subscriptionEndDate: subscriptionInfo.subscriptionEndDate,
         cancelAtPeriodEnd: subscriptionInfo.cancelAtPeriodEnd,
+        isCompanyAccount: Boolean(subscriptionInfo.isCompanyAccount),
+        companyNote: subscriptionInfo.companyNote || '',
         limits: subscriptionInfo.limits,
         features: subscriptionInfo.features
     };
@@ -492,7 +501,8 @@ async function adminManageUserSubscription({
                     billingCycle: null,
                     subscriptionEndDate: now,
                     cancelAtPeriodEnd: false,
-                    cancelledAt: now
+                    cancelledAt: now,
+                    isCompanyAccount: false
                 }
             }
         );
@@ -570,6 +580,118 @@ async function adminManageUserSubscription({
     return getEffectiveUserSubscription(targetUser._id, { persistExpiry: false });
 }
 
+async function grantCompanyUnlimitedAccount({
+    email,
+    name = '',
+    password = '',
+    planTier = 'enterprise',
+    companyNote = '',
+    adminUserId = null
+}) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) {
+        const err = new Error('Account email is required.');
+        err.statusCode = 400;
+        throw err;
+    }
+
+    const resolvedTier = ['pro', 'enterprise'].includes(String(planTier || '').toLowerCase())
+        ? String(planTier).toLowerCase()
+        : 'enterprise';
+    const planDoc = await getPlanDocumentByTier(resolvedTier);
+    const now = new Date();
+    const note = String(companyNote || '').trim();
+
+    let user = await User.findOne({ email: cleanEmail });
+    let created = false;
+    const previousTier = user?.planTier || 'free';
+
+    if (!user) {
+        const cleanName = String(name || '').trim();
+        const rawPassword = String(password || '');
+        if (!cleanName || rawPassword.length < 6) {
+            const err = new Error(
+                'No existing account found with this email. Provide Name and Password (min 6 characters) to create a new company account.'
+            );
+            err.statusCode = 404;
+            err.code = 'COMPANY_USER_DETAILS_REQUIRED';
+            throw err;
+        }
+
+        user = await User.create({
+            name: cleanName,
+            email: cleanEmail,
+            password: rawPassword,
+            role: 'user',
+            planTier: resolvedTier,
+            planId: planDoc._id || null,
+            subscriptionStatus: 'active',
+            billingCycle: 'custom',
+            subscriptionStartDate: now,
+            subscriptionEndDate: null,
+            cancelAtPeriodEnd: false,
+            isCompanyAccount: true,
+            companyNote: note || 'Company Internal Account'
+        });
+        created = true;
+    } else {
+        await User.updateOne(
+            { _id: user._id },
+            {
+                $set: {
+                    planTier: resolvedTier,
+                    planId: planDoc._id || null,
+                    subscriptionStatus: 'active',
+                    billingCycle: 'custom',
+                    subscriptionStartDate: user.subscriptionStartDate || now,
+                    subscriptionEndDate: null,
+                    cancelAtPeriodEnd: false,
+                    cancelledAt: null,
+                    isCompanyAccount: true,
+                    ...(note ? { companyNote: note } : {})
+                }
+            }
+        );
+    }
+
+    await SubscriptionAudit.create({
+        userId: user._id,
+        action: 'ADMIN_GRANTED',
+        previousPlanTier: created ? 'free' : previousTier,
+        newPlanTier: resolvedTier,
+        billingCycle: 'custom',
+        periodStart: now,
+        periodEnd: null,
+        source: 'ADMIN_GRANTED',
+        performedBy: adminUserId,
+        reason: note
+            ? `[Company Unlimited] ${note}`
+            : '[Company Unlimited] Internal company account granted unlimited quizzes (no expiry)'
+    });
+
+    const refreshed = await User.findById(user._id).select('-password -securityAnswer').lean();
+    const subscription = await getEffectiveUserSubscription(refreshed, { persistExpiry: false });
+    return {
+        created,
+        user: refreshed,
+        subscription
+    };
+}
+
+async function revokeCompanyUnlimitedAccount({
+    targetUserId,
+    adminUserId = null,
+    reason = 'Company unlimited access revoked by SuperAdmin'
+}) {
+    const subscription = await adminManageUserSubscription({
+        targetUserId,
+        adminUserId,
+        action: 'REVOKE',
+        reason
+    });
+    return subscription;
+}
+
 module.exports = {
     FULFILLMENT_LEASE_MS,
     addBillingPeriod,
@@ -579,5 +701,7 @@ module.exports = {
     buildAuthUserPayload,
     fulfillVerifiedPayment,
     cancelUserSubscriptionAtPeriodEnd,
-    adminManageUserSubscription
+    adminManageUserSubscription,
+    grantCompanyUnlimitedAccount,
+    revokeCompanyUnlimitedAccount
 };

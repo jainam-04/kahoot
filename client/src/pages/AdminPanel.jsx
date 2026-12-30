@@ -26,7 +26,8 @@ import {
   Moon,
   ArrowLeft,
   Crown,
-  CreditCard
+  CreditCard,
+  Building2
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -58,6 +59,17 @@ export default function AdminPanel() {
   const [sessionsData, setSessionsData] = useState({ data: [], total: 0, page: 1, pages: 1 });
   const [resultsData, setResultsData] = useState({ data: [], total: 0, page: 1, pages: 1 });
   const [paymentsData, setPaymentsData] = useState({ data: [], total: 0, page: 1, pages: 1, gatewayEnvironment: 'SANDBOX' });
+  const [companyAccounts, setCompanyAccounts] = useState([]);
+  const [companyLoading, setCompanyLoading] = useState(false);
+  const [companySubmitting, setCompanySubmitting] = useState(false);
+  const [companyMode, setCompanyMode] = useState('existing'); // 'existing' | 'create'
+  const [companyForm, setCompanyForm] = useState({
+    email: '',
+    name: '',
+    password: '',
+    planTier: 'enterprise',
+    companyNote: ''
+  });
   const [plans, setPlans] = useState([]);
   const [faqs, setFaqs] = useState([]);
 
@@ -208,6 +220,85 @@ export default function AdminPanel() {
     }
   };
 
+  const fetchCompanyAccounts = async () => {
+    setCompanyLoading(true);
+    try {
+      const res = await authFetch(`${API_BASE}/company-accounts`);
+      const json = await res.json();
+      if (json.success) {
+        setCompanyAccounts(json.data || []);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setCompanyLoading(false);
+    }
+  };
+
+  const handleAddCompanyAccount = async (e) => {
+    e.preventDefault();
+    setCompanySubmitting(true);
+    try {
+      const payload = companyMode === 'existing'
+        ? {
+            email: companyForm.email,
+            planTier: companyForm.planTier,
+            companyNote: companyForm.companyNote
+          }
+        : {
+            email: companyForm.email,
+            name: companyForm.name,
+            password: companyForm.password,
+            planTier: companyForm.planTier,
+            companyNote: companyForm.companyNote
+          };
+
+      const res = await authFetch(`${API_BASE}/company-accounts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (json.success) {
+        toast.success(json.message || 'Company unlimited account saved!');
+        setCompanyForm({ email: '', name: '', password: '', planTier: 'enterprise', companyNote: '' });
+        fetchCompanyAccounts();
+        if (activeTab === 'hosts') fetchHosts(hostsPage, hostSearch);
+      } else {
+        if (json.code === 'COMPANY_USER_DETAILS_REQUIRED') {
+          setCompanyMode('create');
+        }
+        toast.error(json.message || 'Could not grant company unlimited access');
+      }
+    } catch {
+      toast.error('Network error saving company account');
+    } finally {
+      setCompanySubmitting(false);
+    }
+  };
+
+  const handleRevokeCompanyAccount = async (acc) => {
+    if (!window.confirm(`Revoke unlimited company access from ${acc.email}? Their quizzes and reports will stay intact.`)) {
+      return;
+    }
+    try {
+      const res = await authFetch(`${API_BASE}/company-accounts/${acc._id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'Revoked from SuperAdmin Company Unlimited section' })
+      });
+      const json = await res.json();
+      if (json.success) {
+        toast.success(json.message || 'Company unlimited access revoked');
+        fetchCompanyAccounts();
+      } else {
+        toast.error(json.message || 'Failed to revoke access');
+      }
+    } catch {
+      toast.error('Network error revoking access');
+    }
+  };
+
   const openManageSubscription = async (host) => {
     setSubModalUser(host);
     setSubForm({
@@ -274,10 +365,12 @@ export default function AdminPanel() {
 
   useEffect(() => {
     fetchOverview();
+    fetchCompanyAccounts();
   }, []);
 
   useEffect(() => {
     if (activeTab === 'hosts') fetchHosts(hostsPage, hostSearch);
+    if (activeTab === 'company') fetchCompanyAccounts();
     if (activeTab === 'quizzes') fetchQuizzes(quizzesPage, quizSearch);
     if (activeTab === 'sessions') fetchSessions(sessionsPage, sessionStatus);
     if (activeTab === 'results') fetchResults(resultsPage);
@@ -390,6 +483,7 @@ export default function AdminPanel() {
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: FiGrid },
+    { id: 'company', label: 'Company Unlimited', icon: Building2, badge: companyAccounts.length || undefined },
     { id: 'hosts', label: 'Hosts & Users', icon: FiUsers, badge: overviewStats?.totalUsers },
     { id: 'quizzes', label: 'Quizzes', icon: FiLayers, badge: overviewStats?.totalQuizzes },
     { id: 'sessions', label: 'Game Sessions', icon: FiPlayCircle, badge: overviewStats?.totalSessions },
@@ -705,6 +799,11 @@ export default function AdminPanel() {
                                 }`}>
                                   {user.planTier || 'free'} · {user.subscriptionStatus || 'free'}
                                 </span>
+                                {user.isCompanyAccount && (
+                                  <span className="text-[10px] font-bold text-violet-600 dark:text-violet-400">
+                                    Company Unlimited · No Expiry
+                                  </span>
+                                )}
                                 {user.subscriptionEndDate && user.planTier !== 'free' && (
                                   <span className="text-[10px] text-slate-400">
                                     Exp: {new Date(user.subscriptionEndDate).toLocaleDateString()}
@@ -747,6 +846,200 @@ export default function AdminPanel() {
                   </div>
 
                   <Pagination isLight={isLight} current={hostsPage} totalPages={hostsData.pages} onPageChange={setHostsPage} />
+                </motion.div>
+              )}
+
+              {/* TAB: COMPANY UNLIMITED ACCOUNTS */}
+              {activeTab === 'company' && (
+                <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <h2 className={`text-2xl font-bold flex items-center gap-2.5 ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                        <Building2 className="w-6 h-6 text-violet-500" />
+                        <span>Company Unlimited Accounts</span>
+                      </h2>
+                      <p className={`text-sm mt-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                        Internal Fourise accounts with permanent unlimited quiz creation &amp; full host privileges (no Cashfree checkout or expiry).
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Grant / Create Company Account Card */}
+                  <div className={`border rounded-2xl p-5 space-y-4 ${isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-slate-900/80 border-slate-800'}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h3 className={`text-sm font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                        Add / Promote Company Account
+                      </h3>
+                      <div className={`inline-flex rounded-xl p-1 border text-xs font-semibold ${isLight ? 'bg-slate-100 border-slate-200' : 'bg-slate-800 border-slate-700'}`}>
+                        <button
+                          type="button"
+                          onClick={() => setCompanyMode('existing')}
+                          className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                            companyMode === 'existing'
+                              ? 'bg-violet-600 text-white shadow-sm'
+                              : isLight ? 'text-slate-600 hover:text-slate-900' : 'text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          Promote Existing User
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCompanyMode('create')}
+                          className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                            companyMode === 'create'
+                              ? 'bg-violet-600 text-white shadow-sm'
+                              : isLight ? 'text-slate-600 hover:text-slate-900' : 'text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          Create New Account
+                        </button>
+                      </div>
+                    </div>
+
+                    <form onSubmit={handleAddCompanyAccount} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                      <div>
+                        <label className="block font-semibold mb-1">Account Email *</label>
+                        <input
+                          type="email"
+                          required
+                          value={companyForm.email}
+                          onChange={(e) => setCompanyForm({ ...companyForm, email: e.target.value })}
+                          placeholder="team@fouriseindia.com"
+                          className={`w-full border rounded-xl px-3 py-2 focus:outline-none focus:border-violet-500 ${isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-slate-800 border-slate-700 text-white'}`}
+                        />
+                      </div>
+
+                      {companyMode === 'create' && (
+                        <>
+                          <div>
+                            <label className="block font-semibold mb-1">Account Name *</label>
+                            <input
+                              type="text"
+                              required
+                              value={companyForm.name}
+                              onChange={(e) => setCompanyForm({ ...companyForm, name: e.target.value })}
+                              placeholder="Fourise Events Host"
+                              className={`w-full border rounded-xl px-3 py-2 focus:outline-none focus:border-violet-500 ${isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-slate-800 border-slate-700 text-white'}`}
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold mb-1">Initial Password * (min 6 chars)</label>
+                            <input
+                              type="password"
+                              required
+                              minLength={6}
+                              value={companyForm.password}
+                              onChange={(e) => setCompanyForm({ ...companyForm, password: e.target.value })}
+                              placeholder="••••••••"
+                              className={`w-full border rounded-xl px-3 py-2 focus:outline-none focus:border-violet-500 ${isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-slate-800 border-slate-700 text-white'}`}
+                            />
+                          </div>
+                        </>
+                      )}
+
+                      <div>
+                        <label className="block font-semibold mb-1">Privilege Tier</label>
+                        <select
+                          value={companyForm.planTier}
+                          onChange={(e) => setCompanyForm({ ...companyForm, planTier: e.target.value })}
+                          className={`w-full border rounded-xl px-3 py-2 focus:outline-none focus:border-violet-500 ${isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-slate-800 border-slate-700 text-white'}`}
+                        >
+                          <option value="enterprise">Enterprise (Unlimited Quizzes &amp; Players + API)</option>
+                          <option value="pro">Pro (Unlimited Quizzes + Pro Features)</option>
+                        </select>
+                      </div>
+
+                      <div className={companyMode === 'existing' ? 'sm:col-span-2 lg:col-span-1' : 'sm:col-span-2'}>
+                        <label className="block font-semibold mb-1">Internal Team / Note</label>
+                        <input
+                          type="text"
+                          value={companyForm.companyNote}
+                          onChange={(e) => setCompanyForm({ ...companyForm, companyNote: e.target.value })}
+                          placeholder="e.g. Fourise Placement Drive Team"
+                          className={`w-full border rounded-xl px-3 py-2 focus:outline-none focus:border-violet-500 ${isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-slate-800 border-slate-700 text-white'}`}
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2 lg:col-span-3 flex justify-end pt-1">
+                        <button
+                          type="submit"
+                          disabled={companySubmitting}
+                          className="px-4 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:brightness-110 text-white font-semibold text-xs inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                        >
+                          <FiPlus className="w-4 h-4" />
+                          <span>
+                            {companySubmitting
+                              ? 'Saving...'
+                              : companyMode === 'create'
+                                ? 'Create Unlimited Company Account'
+                                : 'Grant Unlimited Quizzes'}
+                          </span>
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+
+                  {/* Active Company Unlimited Accounts Table */}
+                  <div className={`overflow-x-auto border rounded-xl ${isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-slate-900/80 border-slate-800'}`}>
+                    <table className="w-full text-left text-sm">
+                      <thead className={`text-xs font-semibold uppercase border-b ${isLight ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-slate-800/80 text-slate-400 border-slate-800'}`}>
+                        <tr>
+                          <th className="px-4 py-3 whitespace-nowrap">Account</th>
+                          <th className="px-4 py-3 whitespace-nowrap">Team / Note</th>
+                          <th className="px-4 py-3 whitespace-nowrap">Plan &amp; Quota</th>
+                          <th className="px-4 py-3 whitespace-nowrap">Quizzes Created</th>
+                          <th className="px-4 py-3 whitespace-nowrap">Sessions Hosted</th>
+                          <th className="px-4 py-3 whitespace-nowrap">Expiry</th>
+                          <th className="px-4 py-3 whitespace-nowrap text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className={`divide-y ${isLight ? 'divide-slate-200' : 'divide-slate-800/60'}`}>
+                        {companyAccounts.map((acc) => (
+                          <tr key={acc._id} className={isLight ? 'hover:bg-slate-50' : 'hover:bg-slate-800/40'}>
+                            <td className="px-4 py-3">
+                              <div className={`font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>{acc.name}</div>
+                              <div className="font-mono text-xs text-slate-400">{acc.email}</div>
+                            </td>
+                            <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
+                              {acc.companyNote || 'Company Internal Account'}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-violet-100 text-violet-800 dark:bg-violet-950/70 dark:text-violet-300">
+                                {acc.planTier || 'enterprise'} · Unlimited Quizzes
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-xs font-mono font-semibold text-violet-600 dark:text-violet-400">
+                              {acc.quizCount} quizzes
+                            </td>
+                            <td className="px-4 py-3 text-xs font-mono text-slate-500 dark:text-slate-400">
+                              {acc.sessionCount} sessions
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                {acc.subscriptionEndDate ? new Date(acc.subscriptionEndDate).toLocaleDateString() : 'Never Expires'}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => handleRevokeCompanyAccount(acc)}
+                                className="px-2.5 py-1 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold cursor-pointer"
+                              >
+                                Revoke Unlimited
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                        {!companyLoading && companyAccounts.length === 0 && (
+                          <tr>
+                            <td colSpan="7" className="text-center py-8 text-sm text-slate-500">
+                              No company unlimited accounts added yet. Use the form above to create or promote an internal account.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </motion.div>
               )}
 
