@@ -1,5 +1,6 @@
 const GameSession = require('../models/GameSession');
 const { clearActiveQuestionTimer } = require('../controllers/gameController');
+const subscriptionService = require('../services/subscriptionService');
 
 module.exports = (io) => {
 
@@ -19,19 +20,13 @@ module.exports = (io) => {
 
         // ─── PLAYER JOINS GAME ROOM ───────────────
         socket.on('player-join', async ({ pin, rawPin, playerName }) => {
-            const roomPin = rawPin || pin;
-            socket.join(roomPin);
-            socket.join(`room_${roomPin}`);
-            socket.data = socket.data || {};
-            socket.data.pin = roomPin;
-            socket.data.role = 'player';
-            socket.data.name = playerName;
-            socket.pin = roomPin;
-            socket.playerName = playerName;
-            console.log(`${playerName} joined room: ${roomPin} (and room_${roomPin})`);
+            const roomPin = String(rawPin || (pin ? pin.toString().replace(/^room_/, '') : '')).trim();
+            const cleanPlayerName = String(playerName || '').trim();
 
-            if (playerName && playerName.startsWith('__LEAVE__:')) {
-                const username = playerName.replace('__LEAVE__:', '').trim();
+            if (cleanPlayerName && cleanPlayerName.startsWith('__LEAVE__:')) {
+                socket.join(roomPin);
+                socket.join(`room_${roomPin}`);
+                const username = cleanPlayerName.replace('__LEAVE__:', '').trim();
                 try {
                     const escName = username.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
                     const nameRegex = new RegExp('^' + escName + '$', 'i');
@@ -90,7 +85,58 @@ module.exports = (io) => {
                     console.error('Error removing player on leave:', err.message);
                 }
                 return;
-            } else if (playerName && playerName.toString().trim().toLowerCase() !== 'host') {
+            }
+
+            // Enforce host room capacity on Socket.IO joins to prevent bypassing HTTP /game/join
+            if (cleanPlayerName && cleanPlayerName.toLowerCase() !== 'host') {
+                try {
+                    const session = await GameSession.findOne({ pin: roomPin })
+                        .select('hostId status players.name players.nickname players.fullName')
+                        .lean();
+
+                    if (session) {
+                        const target = cleanPlayerName.toLowerCase();
+                        const isRegisteredPlayer = Array.isArray(session.players) && session.players.some((p) => {
+                            const pName = (p.name || '').trim().toLowerCase();
+                            const pNick = (p.nickname || '').trim().toLowerCase();
+                            const pFull = (p.fullName || '').trim().toLowerCase();
+                            return pName === target || (pNick && pNick === target) || (pFull && pFull === target);
+                        });
+
+                        if (!isRegisteredPlayer && session.hostId) {
+                            const hostSub = await subscriptionService.getEffectiveUserSubscription(session.hostId, { persistExpiry: true });
+                            const maxPlayers = hostSub.limits?.maxPlayersPerGame;
+                            const currentCount = Array.isArray(session.players) ? session.players.length : 0;
+
+                            if (typeof maxPlayers === 'number' && currentCount >= maxPlayers) {
+                                const limitPayload = {
+                                    code: 'PLAN_LIMIT_REACHED',
+                                    feature: 'room_capacity',
+                                    limit: maxPlayers,
+                                    message: `Room capacity reached (${maxPlayers} players max on host's current plan).`
+                                };
+                                socket.emit('join_error', limitPayload);
+                                socket.emit('room_full', limitPayload);
+                                return;
+                            }
+                        }
+                    }
+                } catch (err) {
+                    console.warn('[Socket] Could not verify room capacity on player-join:', err.message);
+                }
+            }
+
+            socket.join(roomPin);
+            socket.join(`room_${roomPin}`);
+            socket.data = socket.data || {};
+            socket.data.pin = roomPin;
+            socket.data.role = 'player';
+            socket.data.name = playerName;
+            socket.pin = roomPin;
+            socket.playerName = playerName;
+            console.log(`${playerName} joined room: ${roomPin} (and room_${roomPin})`);
+
+            if (cleanPlayerName && cleanPlayerName.toLowerCase() !== 'host') {
                 // Notify everyone in room (host + other players) player connected/reconnected
                 io.to(`room_${roomPin}`).emit('player_connected', {
                     username: playerName,

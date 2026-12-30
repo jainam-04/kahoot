@@ -4,6 +4,7 @@ const GameSession = require('../models/GameSession');
 const Result = require('../models/Result');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const subscriptionService = require('../services/subscriptionService');
 
 const generateToken = (userId) => {
     return jwt.sign(
@@ -45,17 +46,13 @@ const register = async (req, res) => {
         });
 
         const token = generateToken(user._id);
+        const subInfo = await subscriptionService.getEffectiveUserSubscription(user, { persistExpiry: true });
 
         res.status(201).json({
             success: true,
             message: 'Registered successfully',
             token: token,
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email,
-                role: user.role || 'user'
-            }
+            user: subscriptionService.buildAuthUserPayload(user, subInfo)
         });
 
     } catch (error) {
@@ -96,17 +93,13 @@ const login = async (req, res) => {
         }
 
         const token = generateToken(user._id);
+        const subInfo = await subscriptionService.getEffectiveUserSubscription(user, { persistExpiry: true });
 
         res.status(200).json({
             success: true,
             message: 'Login successful',
             token: token,
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email,
-                role: user.role || 'user'
-            }
+            user: subscriptionService.buildAuthUserPayload(user, subInfo)
         });
 
     } catch (error) {
@@ -128,15 +121,11 @@ const getProfile = async (req, res) => {
             });
         }
 
+        const subInfo = await subscriptionService.getEffectiveUserSubscription(user, { persistExpiry: true });
+
         res.status(200).json({
             success: true,
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email,
-                role: user.role || 'user',
-                createdAt: user.createdAt
-            }
+            user: subscriptionService.buildAuthUserPayload(user, subInfo)
         });
 
     } catch (error) {
@@ -512,18 +501,17 @@ const updateProfile = async (req, res) => {
             user.securityAnswer = req.body.securityAnswer.trim().toLowerCase();
         }
 
+        if (typeof req.body.phone === 'string') {
+            user.phone = req.body.phone.trim();
+        }
+
         await user.save({ validateBeforeSave: false });
+        const subInfo = await subscriptionService.getEffectiveUserSubscription(user, { persistExpiry: true });
 
         res.status(200).json({
             success: true,
             message: 'Profile updated successfully',
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email,
-                role: user.role || 'user',
-                createdAt: user.createdAt
-            }
+            user: subscriptionService.buildAuthUserPayload(user, subInfo)
         });
     } catch (error) {
         res.status(500).json({

@@ -15,6 +15,11 @@ const userSchema = new mongoose.Schema({
         trim: true,
         lowercase: true
     },
+    phone: {
+        type: String,
+        default: '',
+        trim: true
+    },
     password: {
         type: String,
         required: [true, 'Please enter your password'],
@@ -24,6 +29,47 @@ const userSchema = new mongoose.Schema({
         type: String,
         enum: ['user', 'superadmin'],
         default: 'user'
+    },
+    planTier: {
+        type: String,
+        enum: ['free', 'pro', 'enterprise'],
+        default: 'free'
+    },
+    planId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Plan',
+        default: null
+    },
+    subscriptionStatus: {
+        type: String,
+        enum: ['free', 'active', 'cancelled', 'expired', 'past_due'],
+        default: 'free'
+    },
+    billingCycle: {
+        type: String,
+        enum: ['monthly', 'yearly', 'custom', null],
+        default: null
+    },
+    subscriptionStartDate: {
+        type: Date,
+        default: null
+    },
+    subscriptionEndDate: {
+        type: Date,
+        default: null
+    },
+    cancelAtPeriodEnd: {
+        type: Boolean,
+        default: false
+    },
+    cancelledAt: {
+        type: Date,
+        default: null
+    },
+    lastPaymentId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Payment',
+        default: null
     },
     resetPasswordToken: {
         type: String

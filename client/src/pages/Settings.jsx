@@ -1,32 +1,47 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   User, Mail, ShieldCheck, Lock, Eye, EyeOff, Check,
   AlertCircle, ArrowLeft, KeyRound, Crown, Trash2,
   Calendar, Sparkles, Building2, Phone, AlertTriangle,
-  Loader2, Settings as SettingsIcon, CheckCircle2, RefreshCw
+  Loader2, Settings as SettingsIcon, CheckCircle2, RefreshCw, Receipt
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import AnimatedPage from '../components/AnimatedPage';
 import AppSidebar from '../components/AppSidebar';
 import TopHeader from '../components/TopHeader';
 import PlanComparisonTable from '../components/PlanComparisonTable';
+import UpgradeModal from '../components/UpgradeModal';
 import { updateProfile, deleteAccount, getProfile } from '../services/authService';
+import {
+  getMySubscription,
+  getBillingHistory,
+  cancelSubscriptionAtPeriodEnd,
+  refreshSubscriptionSession,
+} from '../services/cashfreeService';
 import { getStoredUser, clearAuthSession } from '../utils/auth';
+import { isUserPro, formatDateShort, formatQuotaLabel } from '../utils/subscription';
 import { useScrollLock } from '../utils/scrollLock';
 
 export default function Settings() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const queryClient = useQueryClient();
 
   // User state
   const [user, setUser] = useState(() => getStoredUser());
-  const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'security' | 'plan' | 'danger'
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    return ['profile', 'security', 'plan', 'danger'].includes(tab) ? tab : 'profile';
+  });
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
   // Profile Form state
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
+  const [phone, setPhone] = useState(user?.phone || '');
   const [securityQuestion, setSecurityQuestion] = useState(user?.securityQuestion || 'What is your favourite colour?');
   const [securityAnswer, setSecurityAnswer] = useState('');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -49,19 +64,48 @@ export default function Settings() {
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
-  // Upgrade Modal state
+  // Upgrade & Cancel state
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   // Lock background scroll when modal is active
-  useScrollLock(Boolean(showDeleteModal || showUpgradeModal));
+  useScrollLock(Boolean(showDeleteModal || showUpgradeModal || showCancelConfirm));
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab && ['profile', 'security', 'plan', 'danger'].includes(tab)) {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
+
+  const { data: subscriptionRes, refetch: refetchSubscription } = useQuery({
+    queryKey: ['my-subscription'],
+    queryFn: getMySubscription,
+    staleTime: 15 * 1000,
+  });
+
+  const { data: billingRes, isLoading: isBillingLoading } = useQuery({
+    queryKey: ['billing-history', historyPage],
+    queryFn: () => getBillingHistory(historyPage, 8),
+    enabled: activeTab === 'plan',
+    staleTime: 15 * 1000,
+  });
+
+  const liveSubscription = subscriptionRes?.subscription || null;
+  const effectiveUser = liveSubscription ? { ...user, ...liveSubscription } : user;
+  const proActive = isUserPro(effectiveUser);
 
   // Sync profile when window event triggers
   useEffect(() => {
     const handleProfileSync = (e) => {
       const updated = e && e.detail ? e.detail : getStoredUser();
+      if (!updated) return;
       setUser(updated);
       setName(updated.name || '');
       setEmail(updated.email || '');
+      setPhone(updated.phone || '');
     };
     window.addEventListener('user-profile-updated', handleProfileSync);
     window.addEventListener('storage', handleProfileSync);
@@ -81,6 +125,7 @@ export default function Settings() {
           setUser(merged);
           setName(merged.name || '');
           setEmail(merged.email || '');
+          setPhone(merged.phone || '');
           localStorage.setItem('user', JSON.stringify(merged));
         }
       })
@@ -124,6 +169,7 @@ export default function Settings() {
       const payload = {
         name: trimmedName,
         email: trimmedEmail,
+        phone: phone.trim(),
       };
 
       if (securityQuestion && securityAnswer.trim()) {
@@ -422,6 +468,28 @@ export default function Settings() {
                       </div>
                     </div>
 
+                    {/* Mobile Number (for Cashfree Checkout & Receipts) */}
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-[#1E293B] uppercase tracking-wide">
+                        Mobile Number (10-digit Indian)
+                      </label>
+                      <div className="relative">
+                        <Phone className="w-4 h-4 text-[#7C3AED] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          maxLength={10}
+                          value={phone}
+                          onChange={(e) => {
+                            setPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
+                            if (profileError) setProfileError('');
+                          }}
+                          placeholder="e.g. 9876543210"
+                          className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#FCFCFF] border border-[#E9D5FF]/90 shadow-[inset_0px_2px_6px_rgba(0,0,0,0.05),0px_1px_2px_rgba(0,0,0,0.02)] text-xs sm:text-sm font-medium text-[#1E293B] placeholder-[#C084FC]/80 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]/20 transition-all"
+                        />
+                      </div>
+                    </div>
+
                     {/* Security Recovery Question */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                       <div className="space-y-1.5">
@@ -628,7 +696,7 @@ export default function Settings() {
               </motion.div>
             )}
 
-            {/* Tab 3: Subscription & Limits */}
+            {/* Tab 3: Subscription & Billing */}
             {activeTab === 'plan' && (
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
@@ -640,30 +708,192 @@ export default function Settings() {
                 <div className="rounded-2xl p-5 bg-gradient-to-br from-[#FAF7FF] via-[#F4EEFF] to-[#EDE5FF] border border-[#E9DCFF] shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <div className="w-12 h-12 rounded-2xl bg-white border border-[#E9D5FF]/60 shadow-xs flex items-center justify-center shrink-0">
-                      <Crown className="w-6 h-6 text-[#F59E0B]" />
+                      <Crown className={`w-6 h-6 ${proActive ? 'text-[#F59E0B] fill-[#F59E0B]' : 'text-[#F59E0B]'}`} />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-extrabold text-lg text-[#0F172A]">Gubbi Free Host</h3>
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-black uppercase">
-                          Current Tier
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-extrabold text-lg text-[#0F172A]">
+                          {proActive ? (effectiveUser?.planName || 'Gubbi Pro') : 'Gubbi Free Host'}
+                        </h3>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${
+                          proActive
+                            ? effectiveUser?.cancelAtPeriodEnd
+                              ? 'bg-amber-100 text-amber-800 border-amber-200'
+                              : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                            : 'bg-slate-100 text-slate-700 border-slate-200'
+                        }`}>
+                          {proActive
+                            ? (effectiveUser?.cancelAtPeriodEnd ? 'Cancels at Period End' : 'Active')
+                            : (effectiveUser?.subscriptionStatus === 'expired' ? 'Expired · Free Tier' : 'Current Tier')}
                         </span>
                       </div>
                       <p className="text-xs text-[#64748B] mt-0.5">
-                        Create unlimited quizzes with standard 30-player multiplayer rooms.
+                        {proActive
+                          ? `${effectiveUser?.billingCycle === 'yearly' ? 'Annual' : 'Monthly'} pass · ${
+                              effectiveUser?.subscriptionEndDate
+                                ? `Valid until ${formatDateShort(effectiveUser.subscriptionEndDate)}`
+                                : 'Active subscription'
+                            }`
+                          : `${formatQuotaLabel(effectiveUser?.limits?.maxQuizzes ?? 5, 'quizzes')} · ${formatQuotaLabel(effectiveUser?.limits?.maxPlayersPerGame ?? 20, 'players/room')}`}
                       </p>
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowUpgradeModal(true)}
-                    className="h-[42px] px-6 rounded-[16px] text-white font-bold text-xs shadow-[0px_10px_25px_-3px_rgba(108,40,254,0.35)] flex items-center justify-center gap-2 cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98] font-['Plus_Jakarta_Sans',sans-serif] shrink-0"
-                    style={{ background: 'linear-gradient(90deg, #6C28FE 0%, #4F46E5 50%, #D946EF 100%)' }}
-                  >
-                    <Crown className="w-3.5 h-3.5 text-yellow-300" />
-                    <span>Upgrade to Gubbi Pro</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowUpgradeModal(true)}
+                      className="h-[42px] px-5 rounded-[16px] text-white font-bold text-xs shadow-[0px_10px_25px_-3px_rgba(108,40,254,0.35)] flex items-center justify-center gap-2 cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98] font-['Plus_Jakarta_Sans',sans-serif]"
+                      style={{ background: 'linear-gradient(90deg, #6C28FE 0%, #4F46E5 50%, #D946EF 100%)' }}
+                    >
+                      <Crown className="w-3.5 h-3.5 text-yellow-300" />
+                      <span>{proActive ? 'Renew / Extend Pro' : 'Upgrade to Gubbi Pro'}</span>
+                    </button>
+
+                    {proActive && !effectiveUser?.cancelAtPeriodEnd && (
+                      <button
+                        type="button"
+                        onClick={() => setShowCancelConfirm(true)}
+                        className="h-[42px] px-4 rounded-[16px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs cursor-pointer transition-colors"
+                      >
+                        Cancel Renewal
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Subscription Details Summary */}
+                {proActive && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80">
+                      <span className="text-[10px] font-bold uppercase text-slate-400">Plan Tier</span>
+                      <p className="text-sm font-extrabold text-slate-900 mt-0.5 capitalize">{effectiveUser?.planTier || 'pro'}</p>
+                    </div>
+                    <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80">
+                      <span className="text-[10px] font-bold uppercase text-slate-400">Billing Pass</span>
+                      <p className="text-sm font-extrabold text-slate-900 mt-0.5 capitalize">{effectiveUser?.billingCycle || 'monthly'}</p>
+                    </div>
+                    <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80">
+                      <span className="text-[10px] font-bold uppercase text-slate-400">Started On</span>
+                      <p className="text-sm font-extrabold text-slate-900 mt-0.5">{formatDateShort(effectiveUser?.subscriptionStartDate)}</p>
+                    </div>
+                    <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80">
+                      <span className="text-[10px] font-bold uppercase text-slate-400">Valid Until</span>
+                      <p className="text-sm font-extrabold text-emerald-700 mt-0.5">{formatDateShort(effectiveUser?.subscriptionEndDate)}</p>
+                    </div>
+                  </div>
+                )}
+
+                {effectiveUser?.cancelAtPeriodEnd && (
+                  <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold">Cancellation scheduled at period end</p>
+                      <p className="text-amber-800/90 mt-0.5">
+                        Per our <Link to="/refund" className="underline font-semibold">Refund &amp; Cancellation Policy</Link>, payments are non-refundable once activated and you retain full Pro access until {formatDateShort(effectiveUser?.subscriptionEndDate)}.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Billing History Table */}
+                <div className="rounded-2xl bg-white border border-[#E2E8F0]/90 shadow-[0px_1px_2px_rgba(0,0,0,0.05)] p-4 sm:p-6">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h3 className="font-bold text-base text-[#0F172A] flex items-center gap-2">
+                        <Receipt className="w-4 h-4 text-[#6C28FE]" />
+                        <span>Billing &amp; Payment History</span>
+                      </h3>
+                      <p className="text-xs text-[#64748B]">Your Cashfree subscription payments and order references.</p>
+                    </div>
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      {billingRes?.total || 0} record(s)
+                    </span>
+                  </div>
+
+                  {isBillingLoading ? (
+                    <div className="py-8 flex items-center justify-center text-slate-400 text-xs gap-2">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Loading billing history...</span>
+                    </div>
+                  ) : !billingRes?.data?.length ? (
+                    <div className="py-8 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                      No payment transactions recorded yet.
+                    </div>
+                  ) : (
+                    <>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="border-b border-slate-200 text-slate-500">
+                              <th className="py-2 pr-3 font-bold">Date</th>
+                              <th className="py-2 px-3 font-bold">Plan</th>
+                              <th className="py-2 px-3 font-bold">Amount</th>
+                              <th className="py-2 px-3 font-bold">Method</th>
+                              <th className="py-2 px-3 font-bold">Order Reference</th>
+                              <th className="py-2 pl-3 font-bold text-right">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {billingRes.data.map((item) => (
+                              <tr key={item._id || item.orderId} className="hover:bg-slate-50/70">
+                                <td className="py-2.5 pr-3 text-slate-700 whitespace-nowrap">
+                                  {formatDateShort(item.paidAt || item.createdAt)}
+                                </td>
+                                <td className="py-2.5 px-3 font-semibold text-slate-900">
+                                  {item.planName || item.planTier} ({item.billingCycle})
+                                </td>
+                                <td className="py-2.5 px-3 font-bold text-slate-900">
+                                  ₹{item.amount}
+                                </td>
+                                <td className="py-2.5 px-3 text-slate-600">
+                                  {item.paymentMethod || item.paymentGateway}
+                                </td>
+                                <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600">
+                                  {item.orderId}
+                                </td>
+                                <td className="py-2.5 pl-3 text-right">
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                    item.status === 'COMPLETED'
+                                      ? 'bg-emerald-100 text-emerald-700'
+                                      : item.status === 'PENDING'
+                                        ? 'bg-amber-100 text-amber-700'
+                                        : 'bg-rose-100 text-rose-700'
+                                  }`}>
+                                    {item.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {billingRes.pages > 1 && (
+                        <div className="flex items-center justify-end gap-2 pt-3">
+                          <button
+                            type="button"
+                            disabled={historyPage <= 1}
+                            onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                            className="px-3 py-1 rounded-lg border border-slate-200 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                          >
+                            Prev
+                          </button>
+                          <span className="text-xs text-slate-500">
+                            Page {historyPage} of {billingRes.pages}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={historyPage >= billingRes.pages}
+                            onClick={() => setHistoryPage((p) => p + 1)}
+                            className="px-3 py-1 rounded-lg border border-slate-200 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
 
                 {/* Features & Quota Comparison Table */}
@@ -802,48 +1032,62 @@ export default function Settings() {
           )}
         </AnimatePresence>
 
-        {/* Upgrade Plan Modal */}
+        {/* Upgrade Plan Modal (Cashfree Checkout) */}
+        <UpgradeModal
+          isOpen={showUpgradeModal}
+          onClose={() => setShowUpgradeModal(false)}
+        />
+
+        {/* Cancel Subscription Confirmation Modal */}
         <AnimatePresence>
-          {showUpgradeModal && (
+          {showCancelConfirm && (
             <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-2xl bg-white rounded-3xl p-6 shadow-2xl border border-purple-200 text-left space-y-4"
+                className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-amber-200 text-left space-y-4"
               >
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#FAF5FF] border border-[#E9D5FF] flex items-center justify-center">
-                      <Crown className="w-5 h-5 text-[#F59E0B]" />
-                    </div>
-                    <div>
-                      <h3 className="font-extrabold text-lg text-slate-900">Upgrade to Gubbi Pro</h3>
-                      <p className="text-xs text-slate-500">Unlock unlimited multiplayer rooms & AI generation.</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowUpgradeModal(false)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
-                  >
-                    <CheckCircle2 className="w-5 h-5 hidden" />
-                    ✕
-                  </button>
+                <div className="w-12 h-12 rounded-2xl bg-amber-100 flex items-center justify-center text-amber-600">
+                  <AlertCircle className="w-6 h-6" />
                 </div>
-                <PlanComparisonTable />
-                <div className="pt-2 flex justify-end">
+                <div>
+                  <h3 className="font-extrabold text-lg text-slate-900">Cancel Subscription Renewal?</h3>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Per Gubbi&apos;s <Link to="/refund" className="text-[#6C28FE] font-semibold underline">Refund &amp; Cancellation Policy</Link>, payments are final once activated. You will keep full Pro access until <strong>{formatDateShort(effectiveUser?.subscriptionEndDate)}</strong>, after which your account reverts to Free.
+                  </p>
+                </div>
+                <div className="flex items-center justify-end gap-2.5 pt-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      toast.success('Thank you for your interest! Pro upgrade billing is launching soon.', { id: 'pro-toast' });
-                      setShowUpgradeModal(false);
-                    }}
-                    className="h-[42px] px-6 rounded-[16px] text-white font-bold text-xs shadow-[0px_10px_25px_-3px_rgba(108,40,254,0.35)] flex items-center justify-center gap-2 cursor-pointer font-['Plus_Jakarta_Sans',sans-serif]"
-                    style={{ background: 'linear-gradient(90deg, #6C28FE 0%, #4F46E5 50%, #D946EF 100%)' }}
+                    disabled={isCancelling}
+                    onClick={() => setShowCancelConfirm(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
                   >
-                    <Sparkles className="w-4 h-4 text-yellow-300" />
-                    <span>Get Pro Access</span>
+                    Keep Pro
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isCancelling}
+                    onClick={async () => {
+                      setIsCancelling(true);
+                      try {
+                        await cancelSubscriptionAtPeriodEnd();
+                        await refreshSubscriptionSession();
+                        await refetchSubscription();
+                        queryClient.invalidateQueries({ queryKey: ['my-subscription'] });
+                        toast.success('Renewal cancelled. Pro access remains active until period end.');
+                        setShowCancelConfirm(false);
+                      } catch (err) {
+                        toast.error(err?.response?.data?.message || 'Could not cancel subscription.');
+                      } finally {
+                        setIsCancelling(false);
+                      }
+                    }}
+                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                  >
+                    {isCancelling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                    <span>Confirm Cancellation</span>
                   </button>
                 </div>
               </motion.div>

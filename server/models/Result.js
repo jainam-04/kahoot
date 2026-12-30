@@ -84,7 +84,13 @@ const resultSchema = new mongoose.Schema({
         default: Date.now
     }
 }, {
-    timestamps: true
+    timestamps: true,
+    autoIndex: process.env.NODE_ENV !== 'production'
 });
+
+resultSchema.index(
+    { sessionId: 1 },
+    { unique: true, name: 'uniq_result_session_id' }
+);
 
 module.exports = mongoose.model('Result', resultSchema);

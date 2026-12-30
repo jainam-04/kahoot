@@ -180,6 +180,14 @@ export default function WaitingRoom() {
     socket.on('room_closed', handleHostEnded);
     socket.on('host_left', handleHostEnded);
 
+    const handleRoomLimit = (data) => {
+      const msg = data?.message || 'Room capacity reached on host plan.';
+      toast.error(msg, { id: 'room-full-toast', duration: 5000 });
+      navigate('/join');
+    };
+    socket.on('join_error', handleRoomLimit);
+    socket.on('room_full', handleRoomLimit);
+
     return () => {
       socket.off('connect', joinRoom);
       socket.off('player_list');
@@ -191,6 +199,8 @@ export default function WaitingRoom() {
       socket.off('show_final_result', handleQuizEnded);
       socket.off('room_closed', handleHostEnded);
       socket.off('host_left', handleHostEnded);
+      socket.off('join_error', handleRoomLimit);
+      socket.off('room_full', handleRoomLimit);
     };
   }, [pin, localPlayerName, contextPlayerName, navigate]);
 

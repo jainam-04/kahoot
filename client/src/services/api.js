@@ -45,7 +45,12 @@ API.interceptors.response.use(
                     localStorage.removeItem('token');
                     localStorage.removeItem('user');
                 }
-                if (typeof window !== 'undefined' && !window.location.pathname.includes('/login') && !window.location.pathname.includes('/register')) {
+                if (
+                    typeof window !== 'undefined' &&
+                    !window.location.pathname.includes('/login') &&
+                    !window.location.pathname.includes('/register') &&
+                    !window.location.pathname.includes('/payment/status')
+                ) {
                     window.location.href = '/login?expired=true';
                 }
             }

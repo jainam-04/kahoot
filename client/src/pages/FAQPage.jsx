@@ -62,8 +62,8 @@ export default function FAQPage() {
     },
     {
       category: 'billing',
-      q: 'What is your refund policy for paid plans?',
-      a: 'We offer a 14-day 100% money-back guarantee for first-time upgrades to Pro or Enterprise plans. If you are not satisfied, email billing@gubbi.com within 14 days for a full refund.'
+      q: 'What is your refund and cancellation policy for paid plans?',
+      a: 'Paid features activate immediately upon payment verification, so all subscription payments are final and non-refundable once activated. You can cancel renewal anytime from Settings > Subscription & Billing and retain Pro access until the end of your current paid period. See our Refund Policy (/refund) for full details.'
     },
     {
       category: 'billing',

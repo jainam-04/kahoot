@@ -66,7 +66,11 @@ export default function Login() {
         toast.success(`Welcome back, ${response.user.name || 'Host'}!`);
 
         setTimeout(() => {
-          if (response.user?.role === 'superadmin') {
+          const params = new URLSearchParams(window.location.search);
+          const redirectTarget = params.get('redirect');
+          if (redirectTarget && redirectTarget.startsWith('/') && !redirectTarget.startsWith('//')) {
+            navigate(redirectTarget, { replace: true });
+          } else if (response.user?.role === 'superadmin') {
             navigate('/admin', { replace: true });
           } else {
             navigate('/dashboard', {

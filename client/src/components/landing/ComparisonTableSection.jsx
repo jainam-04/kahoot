@@ -1,17 +1,64 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Check, X } from 'lucide-react';
-
-const comparisonRows = [
-  { feature: 'Quiz Limit', free: '5 Quizzes', pro: 'Unlimited', enterprise: 'Unlimited' },
-  { feature: 'Participant Limit', free: '20 Players', pro: 'Unlimited', enterprise: 'Custom Unlimited' },
-  { feature: 'Analytics & Export Reports', free: 'Basic', pro: 'Advanced PDF/CSV', enterprise: 'Custom BI Export' },
-  { feature: 'Question Bank & Custom Branding', free: false, pro: true, enterprise: true },
-  { feature: 'Support Level', free: false, pro: 'Priority Email', enterprise: '24/7 Dedicated Manager' },
-  { feature: 'API & Institution Admin Dashboard', free: false, pro: false, enterprise: true },
-];
+import { getPlans } from '../../services/infoService';
+import { formatQuotaLabel } from '../../utils/subscription';
 
 export default function ComparisonTableSection() {
+  const { data: plans = [] } = useQuery({
+    queryKey: ['public-plans'],
+    queryFn: getPlans,
+    staleTime: 60 * 1000,
+  });
+
+  const comparisonRows = useMemo(() => {
+    const bySlug = (slug) =>
+      plans.find((p) => String(p.slug || p.name || '').toLowerCase().includes(slug));
+    const freePlan = bySlug('free');
+    const proPlan = bySlug('pro');
+    const entPlan = bySlug('enterprise');
+
+    return [
+      {
+        feature: 'Quiz Limit',
+        free: formatQuotaLabel(freePlan?.limits?.maxQuizzes !== undefined ? freePlan.limits.maxQuizzes : 5, 'Quizzes'),
+        pro: formatQuotaLabel(proPlan?.limits?.maxQuizzes !== undefined ? proPlan.limits.maxQuizzes : null, 'Quizzes'),
+        enterprise: formatQuotaLabel(entPlan?.limits?.maxQuizzes !== undefined ? entPlan.limits.maxQuizzes : null, 'Quizzes'),
+      },
+      {
+        feature: 'Participant Limit',
+        free: formatQuotaLabel(freePlan?.limits?.maxPlayersPerGame !== undefined ? freePlan.limits.maxPlayersPerGame : 20, 'Players'),
+        pro: formatQuotaLabel(proPlan?.limits?.maxPlayersPerGame !== undefined ? proPlan.limits.maxPlayersPerGame : null, 'Players'),
+        enterprise: 'Custom Unlimited',
+      },
+      {
+        feature: 'Analytics & Export Reports',
+        free: freePlan?.limits?.advancedExportsEnabled ? 'Advanced PDF/Excel/CSV' : 'Basic',
+        pro: proPlan?.limits?.advancedExportsEnabled ?? true ? 'Advanced PDF/Excel/CSV' : 'Basic',
+        enterprise: 'Custom BI Export',
+      },
+      {
+        feature: 'AI Quiz Generator',
+        free: Boolean(freePlan?.limits?.aiGenerationEnabled),
+        pro: proPlan?.limits?.aiGenerationEnabled ?? true,
+        enterprise: true,
+      },
+      {
+        feature: 'Question Bank & Custom Branding',
+        free: Boolean(freePlan?.limits?.customBrandingEnabled),
+        pro: proPlan?.limits?.customBrandingEnabled ?? true,
+        enterprise: true,
+      },
+      { feature: 'Support Level', free: false, pro: 'Priority Email', enterprise: '24/7 Dedicated Manager' },
+      {
+        feature: 'API & Institution Admin Dashboard',
+        free: Boolean(freePlan?.limits?.apiAccessEnabled),
+        pro: Boolean(proPlan?.limits?.apiAccessEnabled),
+        enterprise: entPlan?.limits?.apiAccessEnabled ?? true,
+      },
+    ];
+  }, [plans]);
   return (
     <section className="relative mx-auto max-w-4xl px-3 sm:px-6 lg:px-8 py-6 sm:py-8">
       

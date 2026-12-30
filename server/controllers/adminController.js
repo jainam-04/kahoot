@@ -4,6 +4,11 @@ const GameSession = require('../models/GameSession');
 const Result = require('../models/Result');
 const Plan = require('../models/Plan');
 const FAQ = require('../models/FAQ');
+const Payment = require('../models/Payment');
+const SubscriptionAudit = require('../models/SubscriptionAudit');
+const subscriptionService = require('../services/subscriptionService');
+const paymentService = require('../services/paymentService');
+const { getCashfreeConfig } = require('../config/cashfreeConfig');
 
 // @desc    Get complete Super Admin dashboard overview stats
 // @route   GET /api/admin/stats
@@ -296,6 +301,7 @@ exports.getResultsList = async (req, res) => {
 // @route   GET, POST, PUT, DELETE /api/admin/plans
 exports.getPlans = async (req, res) => {
     try {
+        await subscriptionService.ensureCanonicalPlans();
         const plans = await Plan.find().sort({ displayOrder: 1, createdAt: -1 });
         res.status(200).json({ success: true, data: plans });
     } catch (error) {
@@ -367,6 +373,137 @@ exports.deleteFaq = async (req, res) => {
         const faq = await FAQ.findByIdAndDelete(req.params.id);
         if (!faq) return res.status(404).json({ success: false, message: 'FAQ not found' });
         res.status(200).json({ success: true, message: 'FAQ deleted successfully' });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// @desc    Get payment transactions for SuperAdmin review
+// @route   GET /api/admin/payments
+exports.getPaymentsList = async (req, res) => {
+    try {
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
+        const skip = (page - 1) * limit;
+        const status = String(req.query.status || '').trim().toUpperCase();
+        const environment = String(req.query.environment || '').trim().toUpperCase();
+        const search = String(req.query.search || '').trim();
+
+        const cfg = getCashfreeConfig();
+        const query = {};
+        if (status) query.status = status;
+        if (environment) {
+            query.gatewayEnvironment = environment;
+        } else {
+            query.gatewayEnvironment = cfg.appEnv === 'production'
+                ? { $in: ['PRODUCTION', 'INTERNAL'] }
+                : { $in: ['SANDBOX', 'INTERNAL'] };
+        }
+        if (search) {
+            query.$or = [
+                { orderId: { $regex: search, $options: 'i' } },
+                { cfOrderId: { $regex: search, $options: 'i' } },
+                { cfPaymentId: { $regex: search, $options: 'i' } },
+                { customerEmail: { $regex: search, $options: 'i' } },
+                { customerName: { $regex: search, $options: 'i' } }
+            ];
+        }
+
+        const [total, payments] = await Promise.all([
+            Payment.countDocuments(query),
+            Payment.find(query)
+                .populate('userId', 'name email planTier subscriptionStatus subscriptionEndDate')
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean()
+        ]);
+
+        res.status(200).json({
+            success: true,
+            count: payments.length,
+            total,
+            page,
+            pages: Math.max(1, Math.ceil(total / limit)),
+            gatewayEnvironment: cfg.gatewayEnvironment,
+            data: payments
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// @desc    Force reconcile a specific Cashfree payment order
+// @route   POST /api/admin/payments/:orderId/reconcile
+exports.reconcileAdminPayment = async (req, res) => {
+    try {
+        const result = await paymentService.verifyAndSyncPaymentOrder({
+            orderId: req.params.orderId,
+            requesterUser: req.user
+        });
+        res.status(200).json({
+            success: true,
+            message: 'Payment reconciled with Cashfree.',
+            payment: result.payment
+        });
+    } catch (error) {
+        res.status(error.statusCode || 500).json({
+            success: false,
+            code: error.code || 'RECONCILE_FAILED',
+            message: error.message
+        });
+    }
+};
+
+// @desc    Manually grant, extend, or revoke a user's subscription (no fake Cashfree records)
+// @route   POST /api/admin/subscriptions/:userId
+exports.manageUserSubscription = async (req, res) => {
+    try {
+        const { action, planTier, billingCycle, durationDays, reason } = req.body || {};
+        if (!action) {
+            return res.status(400).json({
+                success: false,
+                message: 'Action is required (GRANT, EXTEND, or REVOKE).'
+            });
+        }
+
+        const subscription = await subscriptionService.adminManageUserSubscription({
+            targetUserId: req.params.userId,
+            adminUserId: req.user._id,
+            action,
+            planTier: planTier || 'pro',
+            billingCycle: billingCycle || 'monthly',
+            durationDays: durationDays ? Number(durationDays) : null,
+            reason: String(reason || '').trim()
+        });
+
+        res.status(200).json({
+            success: true,
+            message: `Subscription ${String(action).toLowerCase()} completed successfully.`,
+            subscription
+        });
+    } catch (error) {
+        res.status(error.statusCode || 500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+// @desc    Get subscription audit trail for a user
+// @route   GET /api/admin/subscriptions/:userId/audit
+exports.getUserSubscriptionAudit = async (req, res) => {
+    try {
+        const logs = await SubscriptionAudit.find({ userId: req.params.userId })
+            .populate('performedBy', 'name email')
+            .sort({ createdAt: -1 })
+            .limit(50)
+            .lean();
+
+        res.status(200).json({
+            success: true,
+            data: logs
+        });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }

@@ -58,7 +58,7 @@ const createResultDocFromGameSession = async (game) => {
         };
     });
 
-    const result = await Result.create({
+    const resultPayload = {
         sessionId: game._id,
         quizId: game.quizId._id,
         hostId: game.hostId?._id || game.hostId,
@@ -68,9 +68,60 @@ const createResultDocFromGameSession = async (game) => {
         winner: sortedPlayers[0]?.fullName || sortedPlayers[0]?.name || '',
         totalQuestions: totalQ,
         playedAt: game.createdAt || new Date()
-    });
+    };
 
-    return result;
+    try {
+        const result = await Result.findOneAndUpdate(
+            { sessionId: game._id },
+            { $setOnInsert: resultPayload },
+            { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+        );
+        return result;
+    } catch (err) {
+        if (err && err.code === 11000) {
+            return await Result.findOne({ sessionId: game._id });
+        }
+        throw err;
+    }
+};
+
+const scoreResultCompleteness = (resDoc) => {
+    const players = resDoc?.players || [];
+    const playersCount = players.length;
+    const mobileCount = players.filter((p) => p?.mobileNumber && String(p.mobileNumber).trim() !== '').length;
+    const scoreSum = players.reduce((sum, p) => sum + (Number(p?.totalScore) || 0), 0);
+    return { playersCount, mobileCount, scoreSum };
+};
+
+const isBetterResultDoc = (candidate, current) => {
+    const a = scoreResultCompleteness(candidate);
+    const b = scoreResultCompleteness(current);
+    if (a.playersCount !== b.playersCount) return a.playersCount > b.playersCount;
+    if (a.mobileCount !== b.mobileCount) return a.mobileCount > b.mobileCount;
+    if (a.scoreSum !== b.scoreSum) return a.scoreSum > b.scoreSum;
+    return false;
+};
+
+const deduplicateSessionResults = (results = []) => {
+    const seenBySession = new Map();
+    const order = [];
+
+    for (const resDoc of results) {
+        const key = resDoc?.sessionId ? String(resDoc.sessionId) : String(resDoc?._id || '');
+        if (!key) continue;
+
+        if (!seenBySession.has(key)) {
+            seenBySession.set(key, resDoc);
+            order.push(key);
+        } else {
+            const existing = seenBySession.get(key);
+            if (isBetterResultDoc(resDoc, existing)) {
+                seenBySession.set(key, resDoc);
+            }
+        }
+    }
+
+    return order.map((key) => seenBySession.get(key));
 };
 
 const saveResult = async (req, res) => {
@@ -295,16 +346,21 @@ const getMyResults = async (req, res) => {
 
         // 1. Fetch existing Result documents session IDs
         const existingResults = await Result.find({ hostId }).select('sessionId');
-        const existingSessionIds = existingResults.map(r => r.sessionId.toString());
+        const existingSessionIds = Array.from(new Set(existingResults.map(r => r.sessionId.toString())));
 
-        // 2. Find any played GameSessions for this host that don't have a Result document yet
+        // 2. Auto-create Result documents only for finished (or >2h stale) played sessions to avoid mid-game partial snapshots
+        const staleCutoff = new Date(Date.now() - 2 * 60 * 60 * 1000);
         const unSavedSessions = await GameSession.find({
             hostId,
             _id: { $nin: existingSessionIds },
-            'players.answers.0': { $exists: true }
+            'players.answers.0': { $exists: true },
+            $or: [
+                { status: 'finished' },
+                { updatedAt: { $lte: staleCutoff } }
+            ]
         }).populate('quizId').populate('hostId');
 
-        // 3. Auto-create Result documents for any un-saved sessions with player answers
+        // 3. Atomically create Result documents for any un-saved finished sessions
         if (unSavedSessions.length > 0) {
             for (const session of unSavedSessions) {
                 try {
@@ -315,9 +371,11 @@ const getMyResults = async (req, res) => {
             }
         }
 
-        const results = await Result.find({ hostId: req.user.id })
+        const rawResults = await Result.find({ hostId: req.user.id })
             .populate('quizId', 'title category organizationName')
             .sort({ playedAt: -1 });
+
+        const results = deduplicateSessionResults(rawResults);
 
         res.status(200).json({
             success: true,
@@ -476,10 +534,37 @@ const updatePlayerMobile = async (req, res) => {
     }
 };
 
+const authorizeResultExport = async (req, res) => {
+    try {
+        const format = String(req.query.format || 'pdf').toLowerCase();
+        if (!['pdf', 'xlsx', 'excel', 'docx', 'word', 'csv'].includes(format)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Unsupported export format'
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            authorized: true,
+            format,
+            planTier: req.subscription?.planTier || 'pro'
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     saveResult,
     getResultBySession,
     getMyResults,
     getResultLeaderboard,
-    updatePlayerMobile
+    updatePlayerMobile,
+    authorizeResultExport,
+    createResultDocFromGameSession,
+    deduplicateSessionResults
 };

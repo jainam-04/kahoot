@@ -24,7 +24,9 @@ import {
   Clock as FiClock,
   Sun,
   Moon,
-  ArrowLeft
+  ArrowLeft,
+  Crown,
+  CreditCard
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -55,6 +57,7 @@ export default function AdminPanel() {
   const [quizzesData, setQuizzesData] = useState({ data: [], total: 0, page: 1, pages: 1 });
   const [sessionsData, setSessionsData] = useState({ data: [], total: 0, page: 1, pages: 1 });
   const [resultsData, setResultsData] = useState({ data: [], total: 0, page: 1, pages: 1 });
+  const [paymentsData, setPaymentsData] = useState({ data: [], total: 0, page: 1, pages: 1, gatewayEnvironment: 'SANDBOX' });
   const [plans, setPlans] = useState([]);
   const [faqs, setFaqs] = useState([]);
 
@@ -62,17 +65,28 @@ export default function AdminPanel() {
   const [hostSearch, setHostSearch] = useState('');
   const [quizSearch, setQuizSearch] = useState('');
   const [sessionStatus, setSessionStatus] = useState('');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState('');
+  const [paymentSearch, setPaymentSearch] = useState('');
   const [hostsPage, setHostsPage] = useState(1);
   const [quizzesPage, setQuizzesPage] = useState(1);
   const [sessionsPage, setSessionsPage] = useState(1);
   const [resultsPage, setResultsPage] = useState(1);
+  const [paymentsPage, setPaymentsPage] = useState(1);
 
   // Modal states
   const [planModalOpen, setPlanModalOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState(null);
   const [planForm, setPlanForm] = useState({
-    name: '', price: 0, billingCycle: 'monthly', description: '', features: '', buttonText: 'Get Started'
+    name: '', slug: 'pro', price: 0, monthlyPrice: 499, yearlyPrice: 4790, billingCycle: 'monthly',
+    description: '', features: '', buttonText: 'Get Started',
+    maxQuizzes: '', maxPlayersPerGame: '',
+    aiGenerationEnabled: true, advancedExportsEnabled: true, customBrandingEnabled: true
   });
+
+  const [subModalUser, setSubModalUser] = useState(null);
+  const [subForm, setSubForm] = useState({ action: 'GRANT', planTier: 'pro', billingCycle: 'monthly', durationDays: '', reason: '' });
+  const [subAuditLogs, setSubAuditLogs] = useState([]);
+  const [subSaving, setSubSaving] = useState(false);
 
   const [faqModalOpen, setFaqModalOpen] = useState(false);
   const [editingFaq, setEditingFaq] = useState(null);
@@ -81,7 +95,7 @@ export default function AdminPanel() {
   });
 
   // Lock background scroll when any admin modal is open
-  useScrollLock(Boolean(planModalOpen || faqModalOpen));
+  useScrollLock(Boolean(planModalOpen || faqModalOpen || subModalUser));
 
   // Fetch Overview Stats
   const fetchOverview = async () => {
@@ -180,6 +194,84 @@ export default function AdminPanel() {
     }
   };
 
+  const fetchPayments = async (page = 1, status = '', search = '') => {
+    try {
+      const res = await authFetch(
+        `${API_BASE}/payments?page=${page}&limit=15&status=${encodeURIComponent(status)}&search=${encodeURIComponent(search)}`
+      );
+      const json = await res.json();
+      if (json.success) {
+        setPaymentsData(json);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const openManageSubscription = async (host) => {
+    setSubModalUser(host);
+    setSubForm({
+      action: host.planTier === 'free' ? 'GRANT' : 'EXTEND',
+      planTier: host.planTier === 'enterprise' ? 'enterprise' : 'pro',
+      billingCycle: host.billingCycle || 'monthly',
+      durationDays: '',
+      reason: ''
+    });
+    setSubAuditLogs([]);
+    try {
+      const res = await authFetch(`${API_BASE}/subscriptions/${host._id}/audit`);
+      const json = await res.json();
+      if (json.success) setSubAuditLogs(json.data || []);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSaveSubscription = async (e) => {
+    e.preventDefault();
+    if (!subModalUser) return;
+    setSubSaving(true);
+    try {
+      const res = await authFetch(`${API_BASE}/subscriptions/${subModalUser._id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...subForm,
+          durationDays: subForm.durationDays ? Number(subForm.durationDays) : null
+        })
+      });
+      const json = await res.json();
+      if (json.success) {
+        toast.success(json.message || 'Subscription updated');
+        setSubModalUser(null);
+        fetchHosts(hostsPage, hostSearch);
+      } else {
+        toast.error(json.message || 'Failed to update subscription');
+      }
+    } catch {
+      toast.error('Network error updating subscription');
+    } finally {
+      setSubSaving(false);
+    }
+  };
+
+  const handleReconcilePayment = async (orderId) => {
+    try {
+      const res = await authFetch(`${API_BASE}/payments/${encodeURIComponent(orderId)}/reconcile`, {
+        method: 'POST'
+      });
+      const json = await res.json();
+      if (json.success) {
+        toast.success(`Reconciled ${orderId}: ${json.payment?.status}`);
+        fetchPayments(paymentsPage, paymentStatusFilter, paymentSearch);
+      } else {
+        toast.error(json.message || 'Reconciliation failed');
+      }
+    } catch {
+      toast.error('Network error reconciling payment');
+    }
+  };
+
   useEffect(() => {
     fetchOverview();
   }, []);
@@ -189,17 +281,34 @@ export default function AdminPanel() {
     if (activeTab === 'quizzes') fetchQuizzes(quizzesPage, quizSearch);
     if (activeTab === 'sessions') fetchSessions(sessionsPage, sessionStatus);
     if (activeTab === 'results') fetchResults(resultsPage);
+    if (activeTab === 'payments') fetchPayments(paymentsPage, paymentStatusFilter, paymentSearch);
     if (activeTab === 'plans') fetchPlans();
     if (activeTab === 'faqs') fetchFaqs();
-  }, [activeTab, hostsPage, hostSearch, quizzesPage, quizSearch, sessionsPage, sessionStatus, resultsPage]);
+  }, [activeTab, hostsPage, hostSearch, quizzesPage, quizSearch, sessionsPage, sessionStatus, resultsPage, paymentsPage, paymentStatusFilter, paymentSearch]);
 
   // Plan Form Actions
   const handleSavePlan = async (e) => {
     e.preventDefault();
     try {
+      const monthly = planForm.monthlyPrice === '' || planForm.monthlyPrice === null ? null : Number(planForm.monthlyPrice);
+      const yearly = planForm.yearlyPrice === '' || planForm.yearlyPrice === null ? null : Number(planForm.yearlyPrice);
       const payload = {
-        ...planForm,
-        price: Number(planForm.price),
+        name: planForm.name,
+        slug: planForm.slug || undefined,
+        price: monthly ?? Number(planForm.price || 0),
+        monthlyPrice: monthly,
+        yearlyPrice: yearly,
+        billingCycle: planForm.billingCycle || 'monthly',
+        description: planForm.description,
+        buttonText: planForm.buttonText || 'Get Started',
+        limits: {
+          maxQuizzes: planForm.maxQuizzes === '' || planForm.maxQuizzes === null ? null : Number(planForm.maxQuizzes),
+          maxPlayersPerGame: planForm.maxPlayersPerGame === '' || planForm.maxPlayersPerGame === null ? null : Number(planForm.maxPlayersPerGame),
+          aiGenerationEnabled: Boolean(planForm.aiGenerationEnabled),
+          advancedExportsEnabled: Boolean(planForm.advancedExportsEnabled),
+          customBrandingEnabled: Boolean(planForm.customBrandingEnabled),
+          questionBankEnabled: Boolean(planForm.advancedExportsEnabled),
+        },
         features: typeof planForm.features === 'string'
           ? planForm.features.split('\n').filter(f => f.trim() !== '')
           : planForm.features
@@ -285,6 +394,7 @@ export default function AdminPanel() {
     { id: 'quizzes', label: 'Quizzes', icon: FiLayers, badge: overviewStats?.totalQuizzes },
     { id: 'sessions', label: 'Game Sessions', icon: FiPlayCircle, badge: overviewStats?.totalSessions },
     { id: 'results', label: 'Results & History', icon: FiAward, badge: overviewStats?.totalResults },
+    { id: 'payments', label: 'Payments & Cashfree', icon: CreditCard, badge: paymentsData?.total || undefined },
     { id: 'plans', label: 'Subscription Plans', icon: FiDollarSign, badge: plans.length },
     { id: 'faqs', label: 'FAQ Management', icon: FiHelpCircle, badge: faqs.length },
   ];
@@ -565,9 +675,11 @@ export default function AdminPanel() {
                         <tr>
                           <th className="px-4 py-3 whitespace-nowrap">Host Name</th>
                           <th className="px-4 py-3 whitespace-nowrap">Email Address</th>
+                          <th className="px-4 py-3 whitespace-nowrap">Subscription</th>
                           <th className="px-4 py-3 whitespace-nowrap">Quizzes Created</th>
                           <th className="px-4 py-3 whitespace-nowrap">Sessions Hosted</th>
                           <th className="px-4 py-3 whitespace-nowrap">Registered Date</th>
+                          <th className="px-4 py-3 whitespace-nowrap text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody className={`divide-y ${isLight ? 'divide-slate-200' : 'divide-slate-800/60'}`}>
@@ -585,6 +697,22 @@ export default function AdminPanel() {
                               <span className="truncate max-w-[220px] block" title={user.email}>{user.email}</span>
                             </td>
                             <td className="px-4 py-3 whitespace-nowrap">
+                              <div className="flex flex-col gap-0.5">
+                                <span className={`inline-flex items-center gap-1 w-fit px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                                  user.planTier === 'pro' || user.planTier === 'enterprise'
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                                }`}>
+                                  {user.planTier || 'free'} · {user.subscriptionStatus || 'free'}
+                                </span>
+                                {user.subscriptionEndDate && user.planTier !== 'free' && (
+                                  <span className="text-[10px] text-slate-400">
+                                    Exp: {new Date(user.subscriptionEndDate).toLocaleDateString()}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
                               <span className={`px-2 py-0.5 rounded text-xs font-semibold border ${isLight ? 'bg-violet-50 text-violet-700 border-violet-200' : 'bg-violet-950/60 text-violet-300 border-violet-800/40'
                                 }`}>
                                 {user.quizCount} quizzes
@@ -599,10 +727,20 @@ export default function AdminPanel() {
                             <td className={`px-4 py-3 text-xs font-mono whitespace-nowrap ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
                               {new Date(user.createdAt).toLocaleDateString()}
                             </td>
+                            <td className="px-4 py-3 whitespace-nowrap text-right">
+                              <button
+                                type="button"
+                                onClick={() => openManageSubscription(user)}
+                                className="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Crown className="w-3 h-3" />
+                                <span>Manage Plan</span>
+                              </button>
+                            </td>
                           </tr>
                         ))}
                         {hostsData.data.length === 0 && (
-                          <tr><td colSpan="5" className={`text-center py-8 ${isLight ? 'text-slate-500' : 'text-slate-500'}`}>No hosts found matching your search.</td></tr>
+                          <tr><td colSpan="7" className={`text-center py-8 ${isLight ? 'text-slate-500' : 'text-slate-500'}`}>No hosts found matching your search.</td></tr>
                         )}
                       </tbody>
                     </table>
@@ -810,6 +948,105 @@ export default function AdminPanel() {
                 </motion.div>
               )}
 
+              {/* TAB: PAYMENTS & CASHFREE */}
+              {activeTab === 'payments' && (
+                <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <h2 className={`text-2xl font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                        Cashfree Payments ({paymentsData.gatewayEnvironment || 'SANDBOX'})
+                      </h2>
+                      <p className={`text-sm ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                        Authoritative payment ledger &amp; reconciliation ({paymentsData.total} records)
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder="Search order ID or email..."
+                        value={paymentSearch}
+                        onChange={(e) => { setPaymentSearch(e.target.value); setPaymentsPage(1); }}
+                        className={`border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500 ${isLight ? 'bg-slate-100 border-slate-300 text-slate-900' : 'bg-slate-800 border-slate-700 text-white'}`}
+                      />
+                      <select
+                        value={paymentStatusFilter}
+                        onChange={(e) => { setPaymentStatusFilter(e.target.value); setPaymentsPage(1); }}
+                        className={`border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500 ${isLight ? 'bg-slate-100 border-slate-300 text-slate-900' : 'bg-slate-800 border-slate-700 text-white'}`}
+                      >
+                        <option value="">All Statuses</option>
+                        <option value="COMPLETED">COMPLETED</option>
+                        <option value="PENDING">PENDING</option>
+                        <option value="FAILED">FAILED</option>
+                        <option value="CANCELLED">CANCELLED</option>
+                        <option value="EXPIRED">EXPIRED</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className={`overflow-x-auto border rounded-xl ${isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-slate-900/80 border-slate-800'}`}>
+                    <table className="w-full text-left text-xs">
+                      <thead className={`uppercase border-b ${isLight ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-slate-800/80 text-slate-400 border-slate-800'}`}>
+                        <tr>
+                          <th className="px-4 py-3">Order ID</th>
+                          <th className="px-4 py-3">Host</th>
+                          <th className="px-4 py-3">Plan / Cycle</th>
+                          <th className="px-4 py-3">Amount</th>
+                          <th className="px-4 py-3">Payment / Fulfillment</th>
+                          <th className="px-4 py-3">Date</th>
+                          <th className="px-4 py-3 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className={`divide-y ${isLight ? 'divide-slate-200' : 'divide-slate-800/60'}`}>
+                        {paymentsData.data.map((pay) => (
+                          <tr key={pay._id} className={isLight ? 'hover:bg-slate-50' : 'hover:bg-slate-800/40'}>
+                            <td className="px-4 py-3 font-mono">
+                              <div className="font-semibold">{pay.orderId}</div>
+                              {pay.cfPaymentId && <div className="text-[10px] text-slate-400">CF: {pay.cfPaymentId}</div>}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="font-semibold">{pay.userId?.name || pay.customerName}</div>
+                              <div className="text-[11px] text-slate-400">{pay.userId?.email || pay.customerEmail}</div>
+                            </td>
+                            <td className="px-4 py-3 capitalize">
+                              {pay.planName || pay.planTier} ({pay.billingCycle})
+                            </td>
+                            <td className="px-4 py-3 font-bold">₹{pay.amount}</td>
+                            <td className="px-4 py-3 space-y-1">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                pay.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' : pay.status === 'PENDING' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700'
+                              }`}>
+                                {pay.status}
+                              </span>
+                              <div className="text-[10px] text-slate-400">
+                                Fulfill: {pay.fulfillmentStatus} · {pay.gatewayEnvironment}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
+                              {new Date(pay.paidAt || pay.createdAt).toLocaleString()}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {pay.paymentGateway === 'CASHFREE' && (pay.status === 'PENDING' || pay.fulfillmentStatus !== 'COMPLETED') && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleReconcilePayment(pay.orderId)}
+                                  className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold cursor-pointer"
+                                >
+                                  Reconcile
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                        {paymentsData.data.length === 0 && (
+                          <tr><td colSpan="7" className="text-center py-8 text-slate-500">No payment transactions found.</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <Pagination isLight={isLight} current={paymentsPage} totalPages={paymentsData.pages} onPageChange={setPaymentsPage} />
+                </motion.div>
+              )}
+
               {/* TAB 6: SUBSCRIPTION PLANS */}
               {activeTab === 'plans' && (
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-6">
@@ -824,7 +1061,12 @@ export default function AdminPanel() {
                     <button
                       onClick={() => {
                         setEditingPlan(null);
-                        setPlanForm({ name: '', price: 0, billingCycle: 'monthly', description: '', features: '', buttonText: 'Get Started' });
+                        setPlanForm({
+                          name: '', slug: 'pro', price: 0, monthlyPrice: 499, yearlyPrice: 4790, billingCycle: 'monthly',
+                          description: '', features: '', buttonText: 'Get Started',
+                          maxQuizzes: '', maxPlayersPerGame: '',
+                          aiGenerationEnabled: true, advancedExportsEnabled: true, customBrandingEnabled: true
+                        });
                         setPlanModalOpen(true);
                       }}
                       className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-violet-600 to-indigo-600 text-white rounded-xl font-medium text-sm hover:brightness-110 shadow-lg shadow-violet-600/20"
@@ -839,17 +1081,28 @@ export default function AdminPanel() {
                         }`}>
                         <div>
                           <div className="flex justify-between items-start">
-                            <h3 className={`font-bold text-lg ${isLight ? 'text-slate-900' : 'text-white'}`}>{p.name}</h3>
+                            <div>
+                              <h3 className={`font-bold text-lg ${isLight ? 'text-slate-900' : 'text-white'}`}>{p.name}</h3>
+                              {p.slug && <span className="text-[10px] uppercase font-bold text-violet-500">slug: {p.slug}</span>}
+                            </div>
                             <div className="flex items-center gap-1">
                               <button onClick={() => {
                                 setEditingPlan(p);
                                 setPlanForm({
                                   name: p.name,
+                                  slug: p.slug || '',
                                   price: p.price,
+                                  monthlyPrice: p.monthlyPrice ?? p.price ?? '',
+                                  yearlyPrice: p.yearlyPrice ?? '',
                                   billingCycle: p.billingCycle || 'monthly',
                                   description: p.description || '',
                                   features: Array.isArray(p.features) ? p.features.join('\n') : p.features || '',
-                                  buttonText: p.buttonText || 'Get Started'
+                                  buttonText: p.buttonText || 'Get Started',
+                                  maxQuizzes: p.limits?.maxQuizzes ?? '',
+                                  maxPlayersPerGame: p.limits?.maxPlayersPerGame ?? '',
+                                  aiGenerationEnabled: Boolean(p.limits?.aiGenerationEnabled),
+                                  advancedExportsEnabled: Boolean(p.limits?.advancedExportsEnabled),
+                                  customBrandingEnabled: Boolean(p.limits?.customBrandingEnabled)
                                 });
                                 setPlanModalOpen(true);
                               }} className={`p-1.5 rounded-lg transition ${isLight ? 'text-slate-500 hover:text-slate-900 hover:bg-slate-100' : 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -857,7 +1110,12 @@ export default function AdminPanel() {
                               <button onClick={() => handleDeletePlan(p._id)} className="p-1.5 text-rose-500 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50"><FiTrash2 className="w-4 h-4" /></button>
                             </div>
                           </div>
-                          <p className="text-2xl font-bold text-violet-600 dark:text-violet-400 mt-2">${p.price} <span className={`text-xs font-normal ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>/{p.billingCycle}</span></p>
+                          <p className="text-2xl font-bold text-violet-600 dark:text-violet-400 mt-2">
+                            {p.monthlyPrice === null && p.slug === 'enterprise' ? 'Custom' : `₹${p.monthlyPrice ?? p.price}`}
+                            <span className={`text-xs font-normal ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                              {p.yearlyPrice ? ` / mo · ₹${p.yearlyPrice} / yr` : ` / ${p.billingCycle}`}
+                            </span>
+                          </p>
                           <p className={`text-xs mt-1 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>{p.description}</p>
 
                           <ul className={`mt-4 space-y-2 text-xs ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
@@ -976,28 +1234,63 @@ export default function AdminPanel() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className={`block text-xs font-medium mb-1 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>Price ($)</label>
+                  <label className={`block text-xs font-medium mb-1 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>Monthly Price (₹)</label>
                   <input
                     type="number"
-                    required
-                    value={planForm.price}
-                    onChange={e => setPlanForm({ ...planForm, price: e.target.value })}
+                    value={planForm.monthlyPrice}
+                    onChange={e => setPlanForm({ ...planForm, monthlyPrice: e.target.value, price: e.target.value })}
                     className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-violet-500 ${isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-slate-800 border-slate-700 text-white'
                       }`}
+                    placeholder="Empty for Custom"
                   />
                 </div>
                 <div>
-                  <label className={`block text-xs font-medium mb-1 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>Billing Cycle</label>
-                  <select
-                    value={planForm.billingCycle}
-                    onChange={e => setPlanForm({ ...planForm, billingCycle: e.target.value })}
+                  <label className={`block text-xs font-medium mb-1 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>Yearly Price (₹)</label>
+                  <input
+                    type="number"
+                    value={planForm.yearlyPrice}
+                    onChange={e => setPlanForm({ ...planForm, yearlyPrice: e.target.value })}
                     className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-violet-500 ${isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-slate-800 border-slate-700 text-white'
                       }`}
-                  >
-                    <option value="monthly">Monthly</option>
-                    <option value="yearly">Yearly</option>
-                  </select>
+                    placeholder="Empty for Custom"
+                  />
                 </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={`block text-xs font-medium mb-1 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>Max Quizzes (blank = unlimited)</label>
+                  <input
+                    type="number"
+                    value={planForm.maxQuizzes}
+                    onChange={e => setPlanForm({ ...planForm, maxQuizzes: e.target.value })}
+                    className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-violet-500 ${isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-slate-800 border-slate-700 text-white'}`}
+                    placeholder="Unlimited"
+                  />
+                </div>
+                <div>
+                  <label className={`block text-xs font-medium mb-1 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>Max Players/Room (blank = unlimited)</label>
+                  <input
+                    type="number"
+                    value={planForm.maxPlayersPerGame}
+                    onChange={e => setPlanForm({ ...planForm, maxPlayersPerGame: e.target.value })}
+                    className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-violet-500 ${isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-slate-800 border-slate-700 text-white'}`}
+                    placeholder="Unlimited"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-3 text-xs pt-1">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={Boolean(planForm.aiGenerationEnabled)} onChange={e => setPlanForm({ ...planForm, aiGenerationEnabled: e.target.checked })} />
+                  <span>AI Generation</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={Boolean(planForm.advancedExportsEnabled)} onChange={e => setPlanForm({ ...planForm, advancedExportsEnabled: e.target.checked })} />
+                  <span>PDF/Excel Exports</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={Boolean(planForm.customBrandingEnabled)} onChange={e => setPlanForm({ ...planForm, customBrandingEnabled: e.target.checked })} />
+                  <span>Custom Branding</span>
+                </label>
               </div>
               <div>
                 <label className={`block text-xs font-medium mb-1 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>Description</label>
@@ -1035,6 +1328,116 @@ export default function AdminPanel() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MANAGE HOST SUBSCRIPTION MODAL */}
+      {subModalUser && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overscroll-contain">
+          <div className={`border rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto ${isLight ? 'bg-white border-slate-200 text-slate-900' : 'bg-slate-900 border-slate-800 text-white'}`}>
+            <div className="flex justify-between items-center">
+              <div>
+                <h3 className="font-bold text-lg">Manage Subscription</h3>
+                <p className="text-xs text-slate-400">{subModalUser.name} ({subModalUser.email})</p>
+              </div>
+              <button onClick={() => setSubModalUser(null)} className="text-slate-400 hover:text-slate-600">
+                <FiX className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveSubscription} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Action</label>
+                  <select
+                    value={subForm.action}
+                    onChange={e => setSubForm({ ...subForm, action: e.target.value })}
+                    className={`w-full border rounded-lg px-3 py-2 ${isLight ? 'bg-slate-50 border-slate-300' : 'bg-slate-800 border-slate-700'}`}
+                  >
+                    <option value="GRANT">Grant Plan (ADMIN_GRANTED)</option>
+                    <option value="EXTEND">Extend Current Plan</option>
+                    <option value="REVOKE">Revoke to Free</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Plan Tier</label>
+                  <select
+                    disabled={subForm.action === 'REVOKE'}
+                    value={subForm.planTier}
+                    onChange={e => setSubForm({ ...subForm, planTier: e.target.value })}
+                    className={`w-full border rounded-lg px-3 py-2 disabled:opacity-50 ${isLight ? 'bg-slate-50 border-slate-300' : 'bg-slate-800 border-slate-700'}`}
+                  >
+                    <option value="pro">Pro</option>
+                    <option value="enterprise">Enterprise</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Billing Cycle</label>
+                  <select
+                    disabled={subForm.action === 'REVOKE'}
+                    value={subForm.billingCycle}
+                    onChange={e => setSubForm({ ...subForm, billingCycle: e.target.value })}
+                    className={`w-full border rounded-lg px-3 py-2 disabled:opacity-50 ${isLight ? 'bg-slate-50 border-slate-300' : 'bg-slate-800 border-slate-700'}`}
+                  >
+                    <option value="monthly">Monthly</option>
+                    <option value="yearly">Yearly</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Duration Override (days)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    disabled={subForm.action === 'REVOKE'}
+                    value={subForm.durationDays}
+                    onChange={e => setSubForm({ ...subForm, durationDays: e.target.value })}
+                    placeholder="Auto (1 mo / 1 yr)"
+                    className={`w-full border rounded-lg px-3 py-2 disabled:opacity-50 ${isLight ? 'bg-slate-50 border-slate-300' : 'bg-slate-800 border-slate-700'}`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Audit Reason (recorded on SubscriptionAudit)</label>
+                <input
+                  type="text"
+                  required
+                  value={subForm.reason}
+                  onChange={e => setSubForm({ ...subForm, reason: e.target.value })}
+                  placeholder="e.g. Institutional offline NEFT payment / Enterprise trial"
+                  className={`w-full border rounded-lg px-3 py-2 ${isLight ? 'bg-slate-50 border-slate-300' : 'bg-slate-800 border-slate-700'}`}
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setSubModalUser(null)} className="px-4 py-2 rounded-lg border border-slate-300">Cancel</button>
+                <button type="submit" disabled={subSaving} className="px-4 py-2 rounded-lg bg-violet-600 text-white font-semibold cursor-pointer disabled:opacity-50">
+                  {subSaving ? 'Saving...' : 'Apply Subscription Change'}
+                </button>
+              </div>
+            </form>
+
+            {subAuditLogs.length > 0 && (
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <h4 className="font-bold text-xs uppercase text-slate-400">Audit Trail</h4>
+                <div className="space-y-1.5 max-h-40 overflow-y-auto text-[11px]">
+                  {subAuditLogs.map((log) => (
+                    <div key={log._id} className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 flex justify-between gap-2">
+                      <div>
+                        <span className="font-bold">{log.action}</span> ({log.previousPlanTier} → {log.newPlanTier})
+                        <div className="text-slate-400">{log.reason} · {log.source}</div>
+                      </div>
+                      <span className="text-slate-400 shrink-0">{new Date(log.createdAt).toLocaleDateString()}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

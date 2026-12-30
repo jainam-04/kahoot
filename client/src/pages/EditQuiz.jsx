@@ -16,7 +16,7 @@ import toast from 'react-hot-toast';
 import AnimatedPage from '../components/AnimatedPage';
 import Logo from '../components/Logo';
 import HostProfileModal from '../components/HostProfileModal';
-import PlanComparisonTable from '../components/PlanComparisonTable';
+import UpgradeModal from '../components/UpgradeModal';
 import AIQuizAssistantModal from '../components/AIQuizAssistantModal';
 import BackgroundPicker from '../components/BackgroundPicker';
 import UploadBaseTemplate from '../components/UploadBaseTemplate';
@@ -25,6 +25,7 @@ import TopHeader from '../components/TopHeader';
 import { getQuizById, updateQuiz } from '../services/quizService';
 import { createGame } from '../services/gameService';
 import { clearAuthSession, getStoredUser } from '../utils/auth';
+import { canUseFeature } from '../utils/subscription';
 import { useScrollLock } from '../utils/scrollLock';
 
 export default function EditQuiz() {
@@ -151,8 +152,8 @@ export default function EditQuiz() {
     return JSON.stringify({
       url: cfg.url || '',
       blur: Number(cfg.blur) || 0,
-      brightness: Number(cfg.brightness) ?? 100,
-      overlayOpacity: Number(cfg.overlayOpacity) ?? 0,
+      brightness: cfg.brightness !== undefined && cfg.brightness !== null ? Number(cfg.brightness) : 100,
+      overlayOpacity: cfg.overlayOpacity !== undefined && cfg.overlayOpacity !== null ? Number(cfg.overlayOpacity) : 0,
       fit: cfg.fit || 'cover',
       position: cfg.position || 'center',
       gradient: cfg.gradient || 'none',
@@ -513,7 +514,16 @@ export default function EditQuiz() {
       }
     } catch (error) {
       console.error('[CREATE QUIZ ERROR]', error);
-      toast.error(error.response?.data?.message || 'Error saving quiz');
+      toast.dismiss('launch-host');
+      toast.dismiss('save-quiz');
+      const code = error.response?.data?.code;
+      const msg = error.response?.data?.message;
+      if (code === 'PLAN_LIMIT_REACHED' || code === 'PLAN_FEATURE_RESTRICTED') {
+        toast.error(msg || 'Upgrade to Gubbi Pro to unlock this feature.');
+        setActiveModal('upgrade');
+      } else {
+        toast.error(msg || 'Error saving quiz');
+      }
     }
   };
 
@@ -677,7 +687,14 @@ export default function EditQuiz() {
                 {/* 1. AI Assistant */}
                 <button
                   type="button"
-                  onClick={() => setShowAIModal(true)}
+                  onClick={() => {
+                    if (!canUseFeature(user, 'aiGenerationEnabled')) {
+                      toast('AI Quiz Generator is a Gubbi Pro feature.', { icon: '👑' });
+                      setActiveModal('upgrade');
+                      return;
+                    }
+                    setShowAIModal(true);
+                  }}
                   className="w-full xl:w-[156px] h-[40px] sm:h-[42px] px-3 sm:px-4 rounded-[16px] text-white font-bold text-[12px] leading-4 shadow-[0px_10px_25px_-3px_rgba(108,40,254,0.35)] flex items-center justify-center gap-2 cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98] font-['Plus_Jakarta_Sans',sans-serif] shrink-0"
                   style={{ background: 'linear-gradient(90deg, #6C28FE 0%, #4F46E5 50%, #D946EF 100%)' }}
                 >
@@ -1840,76 +1857,11 @@ export default function EditQuiz() {
           user={user}
         />
 
-        {/* 5. PRO UPGRADE MODAL */}
-        {activeModal === 'upgrade' && (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="relative my-auto rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 bg-white text-slate-900 text-left">
-              <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-purple-50 via-white to-purple-50">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-amber-100 text-amber-600 rounded-xl shadow-sm">
-                    <Crown className="h-5 w-5 fill-amber-500 text-amber-500" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg text-slate-900">Upgrade to Gubbi Pro</h3>
-                    <p className="text-xs text-slate-500">Unlock unlimited multiplayer rooms, export reports, and custom trivia sets.</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveModal(null)}
-                  className="p-2 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              <div className="p-6 overflow-y-auto space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Pro Plan Card */}
-                  <div className="p-5 rounded-2xl border-2 border-purple-500 bg-purple-50/30 flex flex-col justify-between space-y-4">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-100 px-2.5 py-0.5 rounded-full">
-                        Educator Pro
-                      </span>
-                      <h4 className="text-2xl font-black text-slate-900 mt-2">₹499 <span className="text-xs font-normal text-slate-500">/ month</span></h4>
-                      <p className="text-xs text-slate-600 mt-1">Built for classroom teachers, coaching institutes, and active event hosts.</p>
-
-                      <ul className="mt-4 space-y-2 text-xs text-slate-700">
-                        <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Unlimited quiz creation</li>
-                        <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Unlimited live multiplayer participants</li>
-                        <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> PDF &amp; Excel performance export</li>
-                        <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Priority email support</li>
-                      </ul>
-                    </div>
-
-                    <a
-                      href="mailto:info@fouriseindia.com?subject=Gubbi%20Pro%20Upgrade%20Inquiry"
-                      className="w-full py-2.5 rounded-xl bg-[#6C38FF] hover:bg-[#5827e8] text-white text-xs font-bold text-center shadow-md transition-all block cursor-pointer"
-                    >
-                      Contact for Pro Access
-                    </a>
-                  </div>
-
-                  {/* Plan Comparison Table Section inside modal */}
-                  <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 flex flex-col justify-between space-y-4">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 bg-slate-200 px-2.5 py-0.5 rounded-full">
-                        Feature Overview
-                      </span>
-                      <div className="mt-3 overflow-x-auto text-xs">
-                        <PlanComparisonTable />
-                      </div>
-                    </div>
-
-                    <div className="text-[11px] text-slate-500 text-center">
-                      Need custom institutional pricing? Email <span className="font-semibold text-purple-600">info@fouriseindia.com</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* 5. PRO UPGRADE MODAL (Cashfree Checkout) */}
+        <UpgradeModal
+          isOpen={activeModal === 'upgrade'}
+          onClose={() => setActiveModal(null)}
+        />
 
         {/* 6. SPREADSHEET / CSV IMPORT MODAL WITH BASE TEMPLATE */}
         {showImportModal && (

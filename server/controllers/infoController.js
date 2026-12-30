@@ -4,68 +4,11 @@ const Quiz = require('../models/Quiz');
 const GameSession = require('../models/GameSession');
 const Result = require('../models/Result');
 const User = require('../models/User');
+const { CANONICAL_PLANS } = require('../config/planConfig');
+const { ensureCanonicalPlans } = require('../services/subscriptionService');
 
 // Default initial plans seed
-const defaultPlans = [
-  {
-    name: 'Starter Explorer',
-    price: 0,
-    billingCycle: 'monthly',
-    description: 'Perfect for individuals, casual quiz games, and small classroom trivia sessions.',
-    features: [
-      'Up to 50 Live Players / Battle',
-      'Unlimited Public & Custom Quizzes',
-      'Real-Time Live Leaderboard',
-      'Basic Performance Reports (PDF)',
-      'Standard Web & Mobile Access'
-    ],
-    highlighted: false,
-    buttonText: 'Get Started Free',
-    buttonColor: 'secondary',
-    displayOrder: 1,
-    isActive: true,
-  },
-  {
-    name: 'Pro Battles',
-    price: 499,
-    billingCycle: 'monthly',
-    description: 'Designed for educators, trainers, and creators wanting maximum control & advanced analytics.',
-    features: [
-      'Up to 250 Live Players / Battle',
-      'All Starter Features Included',
-      'Advanced Analytics & CSV Exports',
-      'Custom Themes & Background Pickers',
-      'Instant QR Code Game Join',
-      'Dedicated Host Game Controls',
-      'Priority Server Bandwidth'
-    ],
-    highlighted: true,
-    buttonText: 'Upgrade to Pro',
-    buttonColor: 'primary',
-    displayOrder: 2,
-    isActive: true,
-  },
-  {
-    name: 'Enterprise Squad',
-    price: 1499,
-    billingCycle: 'monthly',
-    description: 'Built for organizations, universities, and large-scale live trivia events.',
-    features: [
-      'Unlimited Live Players / Battle',
-      'Custom Branding & Logo Badges',
-      'Full PDF & Excel Battle Log Exports',
-      '24/7 Dedicated Priority Support',
-      'Multi-Host Squad Management',
-      'Custom Domain & SSO Ready',
-      'Dedicated High-Speed Socket Clusters'
-    ],
-    highlighted: false,
-    buttonText: 'Contact Sales',
-    buttonColor: 'accent',
-    displayOrder: 3,
-    isActive: true,
-  }
-];
+const defaultPlans = CANONICAL_PLANS;
 
 // Default initial FAQs seed
 const defaultFaqs = [
@@ -116,11 +59,7 @@ const defaultFaqs = [
 // Seed helper function
 const seedInitialDataIfNeeded = async () => {
   try {
-    const plansCount = await Plan.countDocuments();
-    if (plansCount === 0) {
-      await Plan.insertMany(defaultPlans);
-      console.log('✅ Seeded initial Plans into MongoDB');
-    }
+    await ensureCanonicalPlans();
 
     const faqsCount = await FAQ.countDocuments();
     if (faqsCount === 0) {

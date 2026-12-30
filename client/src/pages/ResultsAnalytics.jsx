@@ -5,16 +5,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3, ArrowLeft, Loader2, Download, Trophy,
   CheckCircle, XCircle, AlertCircle, FileSpreadsheet, FileText, Crown, Medal,
-  Menu, Search, Settings, LogOut, ChevronDown, Check, X, Pencil, Plus
+  Menu, Search, Settings, LogOut, ChevronDown, Check, X, Pencil, Plus, Lock
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import AnimatedPage from '../components/AnimatedPage';
 import AppSidebar from '../components/AppSidebar';
 import TopHeader from '../components/TopHeader';
 import HostProfileModal from '../components/HostProfileModal';
-import PlanComparisonTable from '../components/PlanComparisonTable';
+import UpgradeModal from '../components/UpgradeModal';
 import { getResultBySession, updatePlayerMobile } from '../services/resultService';
+import { authorizeResultExport } from '../services/cashfreeService';
 import { clearAuthSession, getStoredUser } from '../utils/auth';
+import { canUseFeature } from '../utils/subscription';
 import { useScrollLock } from '../utils/scrollLock';
 
 const isUnansweredAnswer = (answer) => {
@@ -204,12 +206,37 @@ export default function ResultsAnalytics() {
     });
   }
 
+  const canExportReports = canUseFeature(user, 'advancedExportsEnabled');
+
+  const verifyExportEntitlement = async (format) => {
+    if (!canExportReports) {
+      toast('PDF, Excel, Word, and CSV exports require Gubbi Pro.', { icon: '👑' });
+      setActiveModal('upgrade');
+      return false;
+    }
+    try {
+      await authorizeResultExport(id, format);
+      return true;
+    } catch (err) {
+      const code = err?.response?.data?.code;
+      const msg = err?.response?.data?.message;
+      if (code === 'PLAN_FEATURE_RESTRICTED' || code === 'PLAN_LIMIT_REACHED' || err?.response?.status === 403) {
+        toast.error(msg || 'Upgrade to Gubbi Pro to export reports.');
+        setActiveModal('upgrade');
+        return false;
+      }
+      toast.error(msg || 'Could not verify export entitlement.');
+      return false;
+    }
+  };
+
   // Export Standings to CSV file
-  const handleExportCSV = () => {
+  const handleExportCSV = async () => {
     if (!result) {
       toast.error('No result data loaded yet');
       return;
     }
+    if (!(await verifyExportEntitlement('csv'))) return;
 
     try {
       const escapeCSV = (val) => {
@@ -310,6 +337,7 @@ export default function ResultsAnalytics() {
       toast.error('No result data loaded yet');
       return;
     }
+    if (!(await verifyExportEntitlement('xlsx'))) return;
 
     try {
       toast.loading('Preparing Excel spreadsheet...', { id: 'export-excel' });
@@ -396,6 +424,7 @@ export default function ResultsAnalytics() {
       toast.error('No result data loaded yet');
       return;
     }
+    if (!(await verifyExportEntitlement('pdf'))) return;
 
     try {
       toast.loading('Preparing PDF report...', { id: 'export-pdf' });
@@ -639,6 +668,7 @@ export default function ResultsAnalytics() {
       toast.error('No result data loaded yet');
       return;
     }
+    if (!(await verifyExportEntitlement('docx'))) return;
 
     try {
       toast.loading('Generating Word document...', { id: 'export-word' });
@@ -1019,18 +1049,22 @@ export default function ResultsAnalytics() {
                     <button onClick={handleExportExcel} className={`flex items-center justify-center gap-1.5 rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold transition cursor-pointer hover:scale-105 active:scale-95 shadow-2xs ${isDark ? 'bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60 border border-emerald-700/50' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'}`}>
                       <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                       <span className="truncate">Excel (.xlsx)</span>
+                      {!canExportReports && <Lock className="h-3 w-3 opacity-70 shrink-0" />}
                     </button>
                     <button onClick={handleExportCSV} className={`flex items-center justify-center gap-1.5 rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold transition cursor-pointer hover:scale-105 active:scale-95 shadow-2xs ${isDark ? 'bg-slate-800 text-slate-200 hover:bg-slate-700' : 'bg-[#FAF5FF] text-[#6320EE] hover:bg-[#F3E8FF] border border-[#E9D5FF]'}`}>
                       <FileSpreadsheet className="h-4 w-4 text-[#6320EE] shrink-0" />
                       <span>CSV</span>
+                      {!canExportReports && <Lock className="h-3 w-3 opacity-70 shrink-0" />}
                     </button>
                     <button onClick={handleExportWord} className={`flex items-center justify-center gap-1.5 rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold transition cursor-pointer hover:scale-105 active:scale-95 shadow-2xs ${isDark ? 'bg-purple-900/40 text-purple-200 hover:bg-purple-900/60 border border-purple-700/50' : 'bg-[#FAF5FF] text-[#6320EE] hover:bg-[#F3E8FF] border border-[#E9D5FF]'}`}>
                       <FileText className="h-4 w-4 text-[#6320EE] shrink-0" />
                       <span className="truncate">Word (.docx)</span>
+                      {!canExportReports && <Lock className="h-3 w-3 opacity-70 shrink-0" />}
                     </button>
                     <button onClick={handleExportPDF} className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6320EE] to-[#7C3AED] hover:from-[#5827e8] hover:to-[#6d28d9] px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold text-white transition hover:opacity-95 shadow-md shadow-[#6320EE]/20 cursor-pointer hover:scale-105 active:scale-95">
                       <Download className="h-4 w-4 shrink-0" />
                       <span>Export PDF</span>
+                      {!canExportReports && <Lock className="h-3 w-3 opacity-80 shrink-0" />}
                     </button>
                   </div>
                 </div>
@@ -1383,102 +1417,12 @@ export default function ResultsAnalytics() {
           />
         )}
 
-        {/* Upgrade Plan Modal */}
-        {activeModal === 'upgrade' && (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-black/70 backdrop-blur-xs animate-fade-in">
-            <div className="relative my-auto rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 bg-white text-slate-900 text-left">
-              <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-purple-50 via-white to-purple-50">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-amber-100 text-amber-600 rounded-xl shadow-xs">
-                    <Crown className="h-5 w-5 fill-amber-500 text-amber-500" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg text-slate-900">Upgrade to Gubbi Pro</h3>
-                    <p className="text-xs text-slate-500">Unlock unlimited multiplayer rooms, export reports, and custom trivia sets.</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveModal(null)}
-                  className="p-2 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              <div className="p-6 overflow-y-auto space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Pro Plan Card */}
-                  <div className="p-5 rounded-2xl border-2 border-[#6C38FF] bg-purple-50/30 flex flex-col justify-between space-y-4">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-100 px-2.5 py-0.5 rounded-full">
-                        Educator Pro
-                      </span>
-                      <h4 className="text-2xl font-black text-slate-900 mt-2">
-                        ₹499 <span className="text-xs font-normal text-slate-500">/ month</span>
-                      </h4>
-                      <p className="text-xs text-slate-600 mt-1">Built for classroom teachers, coaching institutes, and active event hosts.</p>
-
-                      <ul className="mt-4 space-y-2 text-xs text-slate-700">
-                        <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Unlimited quiz creation</li>
-                        <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Unlimited live multiplayer participants</li>
-                        <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> PDF &amp; Excel performance export</li>
-                        <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> Priority email support</li>
-                      </ul>
-                    </div>
-
-                    <a
-                      href="mailto:info@fouriseindia.com?subject=Gubbi%20Pro%20Upgrade%20Inquiry"
-                      className="w-full py-2.5 rounded-xl bg-[#6C38FF] hover:bg-[#5827e8] text-white text-xs font-bold text-center shadow-md transition-all block cursor-pointer"
-                    >
-                      Contact Sales &amp; Upgrade
-                    </a>
-                  </div>
-
-                  {/* Free Plan Recap */}
-                  <div className="p-5 rounded-2xl border border-slate-200 bg-white flex flex-col justify-between space-y-4">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
-                        Free Community
-                      </span>
-                      <h4 className="text-2xl font-black text-slate-900 mt-2">₹0 <span className="text-xs font-normal text-slate-500">/ forever</span></h4>
-                      <p className="text-xs text-slate-500 mt-1">Perfect for casual trivia, weekend hangouts, and testing questions.</p>
-
-                      <ul className="mt-4 space-y-2 text-xs text-slate-600">
-                        <li className="flex items-center gap-2"><Check className="w-4 h-4 text-slate-400 shrink-0" /> Up to 5 custom quizzes</li>
-                        <li className="flex items-center gap-2"><Check className="w-4 h-4 text-slate-400 shrink-0" /> Up to 20 live players per room</li>
-                        <li className="flex items-center gap-2"><Check className="w-4 h-4 text-slate-400 shrink-0" /> Basic web summaries</li>
-                      </ul>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveModal(null)}
-                      className="w-full py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold text-center transition-all cursor-pointer"
-                    >
-                      Keep Current Plan
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 flex flex-col justify-between space-y-4">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 bg-slate-200 px-2.5 py-0.5 rounded-full">
-                      Feature Overview
-                    </span>
-                    <div className="mt-3 overflow-x-auto text-xs">
-                      <PlanComparisonTable />
-                    </div>
-                  </div>
-
-                  <div className="text-[11px] text-slate-500 text-center">
-                    Need custom institutional pricing? Email <span className="font-semibold text-purple-600">info@fouriseindia.com</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* Upgrade Plan Modal (Cashfree Checkout) */}
+        <UpgradeModal
+          isOpen={activeModal === 'upgrade'}
+          onClose={() => setActiveModal(null)}
+          featureHint="PDF, Excel, Word, and CSV report exports require Gubbi Pro."
+        />
       </div>
     </AnimatedPage>
   );

@@ -1,9 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import PlanComparisonTable from '../PlanComparisonTable';
 import QuickRegisterModal from '../QuickRegisterModal';
+import UpgradeModal from '../UpgradeModal';
+import { getPlans } from '../../services/infoService';
 import { useScrollLock } from '../../utils/scrollLock';
 
 function CheckIcon() {
@@ -20,8 +23,39 @@ export default function PricingSection() {
   const [activeCardIndex, setActiveCardIndex] = useState(1);
   const [showPlanDetails, setShowPlanDetails] = useState(false);
   const [showRegisterModal, setShowRegisterModal] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const carouselRef = useRef(null);
   const token = localStorage.getItem('token');
+
+  const { data: backendPlans = [] } = useQuery({
+    queryKey: ['public-plans'],
+    queryFn: getPlans,
+    staleTime: 60 * 1000,
+  });
+
+  const findPlan = (slug) =>
+    backendPlans.find((p) => String(p.slug || p.name || '').toLowerCase().includes(slug));
+  const freePlanData = findPlan('free');
+  const proPlanData = findPlan('pro');
+  const entPlanData = findPlan('enterprise');
+
+  const proMonthlyPrice = typeof proPlanData?.monthlyPrice === 'number'
+    ? proPlanData.monthlyPrice
+    : (typeof proPlanData?.price === 'number' ? proPlanData.price : 499);
+  const proYearlyTotal = typeof proPlanData?.yearlyPrice === 'number'
+    ? proPlanData.yearlyPrice
+    : Math.round(proMonthlyPrice * 12 * 0.8);
+  const proYearlyMonthlyEq = Math.round(proYearlyTotal / 12);
+
+  const freeFeaturesList = Array.isArray(freePlanData?.features) && freePlanData.features.length > 0
+    ? freePlanData.features
+    : ['Up to 5 active quizzes', 'Up to 20 live participants', 'Real-time leaderboard', 'Basic accuracy summary'];
+  const proFeaturesList = Array.isArray(proPlanData?.features) && proPlanData.features.length > 0
+    ? proPlanData.features
+    : ['Unlimited quiz creation', 'Unlimited live participants', 'Advanced PDF, Excel, Word & CSV exports', 'AI Quiz Generator & Question Bank', 'Custom branding & quiz backgrounds', 'Priority email support'];
+  const entFeaturesList = Array.isArray(entPlanData?.features) && entPlanData.features.length > 0
+    ? entPlanData.features
+    : ['Everything in Pro Plan', 'Multi-teacher account management', 'REST API access & custom webhooks', 'Dedicated success manager & SLA'];
 
   // Lock background scroll when plan details modal is open
   useScrollLock(showPlanDetails);
@@ -203,30 +237,14 @@ export default function PricingSection() {
 
               {/* Features List */}
               <div className="pt-2 space-y-3.5">
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-normal text-xs leading-4 text-[#475569]">
-                    Up to 5 active quizzes
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-normal text-xs leading-4 text-[#475569]">
-                    Up to 20 live participants
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-normal text-xs leading-4 text-[#475569]">
-                    Real-time leaderboard
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-normal text-xs leading-4 text-[#475569]">
-                    Basic accuracy summary
-                  </span>
-                </div>
+                {freeFeaturesList.map((feat, idx) => (
+                  <div key={idx} className="flex items-center gap-2.5">
+                    <CheckIcon />
+                    <span className="font-['Inter'] font-normal text-xs leading-4 text-[#475569]">
+                      {feat}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -290,68 +308,53 @@ export default function PricingSection() {
               {/* Price Row */}
               <div className="pt-2 pb-6 border-b border-[#F3E8FF] flex items-baseline gap-1">
                 <span className="font-['Inter'] font-extrabold text-[36px] leading-10 tracking-[-0.9px] text-[#0D0B26]">
-                  {isYearly ? '₹239' : '₹299'}
+                  ₹{isYearly ? proYearlyMonthlyEq : proMonthlyPrice}
                 </span>
                 <span className="font-['Inter'] font-medium text-xs leading-4 text-[#64748B]">
                   / month
                 </span>
                 {isYearly && (
                   <span className="ml-2 font-['Inter'] text-[10px] text-[#551BF5] font-bold">
-                    (billed annually)
+                    (₹{proYearlyTotal} billed annually)
                   </span>
                 )}
               </div>
 
               {/* Features List */}
               <div className="pt-2 space-y-3.5">
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-semibold text-xs leading-4 text-[#334155]">
-                    Unlimited quizzes creation
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-semibold text-xs leading-4 text-[#334155]">
-                    Unlimited live participants
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-normal text-xs leading-4 text-[#334155]">
-                    Advanced analytics & reports
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-normal text-xs leading-4 text-[#334155]">
-                    Question Bank storage
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-normal text-xs leading-4 text-[#334155]">
-                    Custom branding & themes
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-normal text-xs leading-4 text-[#334155]">
-                    Priority email support
-                  </span>
-                </div>
+                {proFeaturesList.map((feat, idx) => (
+                  <div key={idx} className="flex items-center gap-2.5">
+                    <CheckIcon />
+                    <span className={`font-['Inter'] text-xs leading-4 text-[#334155] ${idx < 2 ? 'font-semibold' : 'font-normal'}`}>
+                      {feat}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
 
             {/* CTA Button */}
             <div className="pt-8 mt-auto">
-              <Link
-                to={token ? "/dashboard" : "/register"}
-                onClick={(e) => e.stopPropagation()}
-                className="w-full h-[42px] rounded-[16px] font-['Inter'] font-bold text-xs flex items-center justify-center transition-all cursor-pointer bg-[#551BF5] hover:opacity-95 text-white shadow-[0px_4px_6px_-1px_rgba(168,85,247,0.25)] hover:scale-[1.01] active:scale-[0.99]"
-              >
-                Upgrade to Pro
-              </Link>
+              {token ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowUpgradeModal(true);
+                  }}
+                  className="w-full h-[42px] rounded-[16px] font-['Inter'] font-bold text-xs flex items-center justify-center transition-all cursor-pointer bg-[#551BF5] hover:opacity-95 text-white shadow-[0px_4px_6px_-1px_rgba(168,85,247,0.25)] hover:scale-[1.01] active:scale-[0.99]"
+                >
+                  Upgrade to Pro
+                </button>
+              ) : (
+                <Link
+                  to="/register"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full h-[42px] rounded-[16px] font-['Inter'] font-bold text-xs flex items-center justify-center transition-all cursor-pointer bg-[#551BF5] hover:opacity-95 text-white shadow-[0px_4px_6px_-1px_rgba(168,85,247,0.25)] hover:scale-[1.01] active:scale-[0.99]"
+                >
+                  Upgrade to Pro
+                </Link>
+              )}
             </div>
           </motion.div>
 
@@ -394,30 +397,14 @@ export default function PricingSection() {
 
               {/* Features List */}
               <div className="pt-2 space-y-3.5">
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-normal text-xs leading-4 text-[#475569]">
-                    Everything in Pro Plan
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-normal text-xs leading-4 text-[#475569]">
-                    Multi-teacher account management
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-normal text-xs leading-4 text-[#475569]">
-                    REST API access & webhooks
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckIcon />
-                  <span className="font-['Inter'] font-normal text-xs leading-4 text-[#475569]">
-                    Dedicated success manager & SLA
-                  </span>
-                </div>
+                {entFeaturesList.map((feat, idx) => (
+                  <div key={idx} className="flex items-center gap-2.5">
+                    <CheckIcon />
+                    <span className="font-['Inter'] font-normal text-xs leading-4 text-[#475569]">
+                      {feat}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -525,7 +512,7 @@ export default function PricingSection() {
               {/* Modal Footer */}
               <div className="p-6 border-t border-slate-100 bg-[#FAF8FF]">
                 <p className="text-center text-xs text-[#64748B]">
-                  Need help choosing? <a href="mailto:sales@gubbi.com" className="text-[#551BF5] font-semibold hover:underline">Contact our sales team</a>
+                  Need help choosing? <a href="mailto:info@fouriseindia.com" className="text-[#551BF5] font-semibold hover:underline">Contact our sales team</a>
                 </p>
               </div>
             </motion.div>
@@ -536,6 +523,12 @@ export default function PricingSection() {
       <QuickRegisterModal
         isOpen={showRegisterModal}
         onClose={() => setShowRegisterModal(false)}
+      />
+
+      <UpgradeModal
+        isOpen={showUpgradeModal}
+        onClose={() => setShowUpgradeModal(false)}
+        initialBillingCycle={isYearly ? 'yearly' : 'monthly'}
       />
     </section>
   );

@@ -33,6 +33,7 @@ const TermsAndConditions = lazy(() => import('./pages/TermsAndConditions'));
 const RefundPolicy = lazy(() => import('./pages/RefundPolicy'));
 const FAQPage = lazy(() => import('./pages/FAQPage'));
 const AdminPanel = lazy(() => import('./pages/AdminPanel'));
+const PaymentStatus = lazy(() => import('./pages/PaymentStatus'));
 
 import AdminRoute from './components/AdminRoute';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -171,6 +172,7 @@ function AnimatedRoutes() {
               <Route path="/refund-policy" element={<RefundPolicy />} />
               <Route path="/faq" element={<FAQPage />} />
               <Route path="/faqs" element={<FAQPage />} />
+              <Route path="/payment/status" element={<PaymentStatus />} />
               <Route path="/reviews" element={<Navigate to="/#testimonials" replace />} />
             </Routes>
           </AnimatePresence>

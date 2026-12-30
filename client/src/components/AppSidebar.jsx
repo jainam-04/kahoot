@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Logo from './Logo';
-import { clearAuthSession } from '../utils/auth';
+import { clearAuthSession, getStoredUser } from '../utils/auth';
+import { isUserPro, formatDateShort } from '../utils/subscription';
 import { useScrollLock } from '../utils/scrollLock';
 
 export default function AppSidebar({
@@ -27,6 +28,8 @@ export default function AppSidebar({
   const location = useLocation();
   const navigate = useNavigate();
   const currentPath = location.pathname;
+  const currentUser = getStoredUser();
+  const proActive = isUserPro(currentUser);
 
   // Determine active item based on prop or route pathname
   const isDashboardActive = activeNav ? activeNav === 'dashboard' : currentPath === '/dashboard';
@@ -168,28 +171,52 @@ export default function AppSidebar({
             </nav>
           </div>
 
-          {/* Bottom Pinned Controls (Upgrade Promo & Logout) */}
+          {/* Bottom Pinned Controls (Upgrade Promo / Active Pro Badge & Logout) */}
           <div className="px-4 pb-5 pt-2 flex flex-col gap-3 mt-auto shrink-0">
-            {/* Promo Card */}
-            <div className="rounded-2xl p-3.5 bg-gradient-to-br from-[#FAF7FF] via-[#F4EEFF] to-[#EDE5FF] border border-[#E9DCFF] shadow-xs text-left flex flex-col gap-2">
-              <div className="w-8 h-8 rounded-xl bg-white border border-[#E9D5FF]/60 shadow-xs flex items-center justify-center">
-                <Crown className="w-4 h-4 text-[#F59E0B]" />
-              </div>
-              <div>
-                <h4 className="text-[13px] font-bold text-[#0F172A] tracking-tight">Upgrade to Gubbi Pro</h4>
-                <p className="text-[11px] text-[#64748B] mt-0.5 leading-snug">
-                  Unlock unlimited quizzes &amp; multiplayer rooms.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleUpgradeClick}
-                className="w-full py-2 px-3 rounded-xl bg-[#6C38FF] hover:bg-[#5b2bd9] text-white font-semibold text-[11.5px] shadow-[0px_4px_16px_rgba(108,56,255,0.28)] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            {proActive ? (
+              <Link
+                to="/settings?tab=plan"
+                onClick={onClose}
+                className="rounded-2xl p-3.5 bg-gradient-to-br from-emerald-50 via-purple-50 to-indigo-50 border border-purple-200/80 shadow-xs text-left flex flex-col gap-1.5 hover:border-purple-300 transition-colors"
               >
-                <span>Upgrade Now</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+                <div className="flex items-center justify-between">
+                  <div className="w-7 h-7 rounded-xl bg-white border border-purple-100 shadow-xs flex items-center justify-center">
+                    <Crown className="w-4 h-4 text-amber-500 fill-amber-500" />
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-black uppercase">
+                    Pro Active
+                  </span>
+                </div>
+                <h4 className="text-[13px] font-bold text-[#0F172A] tracking-tight">
+                  {currentUser?.planName || 'Gubbi Pro'}
+                </h4>
+                <p className="text-[11px] text-[#64748B] leading-snug">
+                  {currentUser?.subscriptionEndDate
+                    ? `Valid until ${formatDateShort(currentUser.subscriptionEndDate)}`
+                    : 'Unlimited quizzes & players'}
+                </p>
+              </Link>
+            ) : (
+              <div className="rounded-2xl p-3.5 bg-gradient-to-br from-[#FAF7FF] via-[#F4EEFF] to-[#EDE5FF] border border-[#E9DCFF] shadow-xs text-left flex flex-col gap-2">
+                <div className="w-8 h-8 rounded-xl bg-white border border-[#E9D5FF]/60 shadow-xs flex items-center justify-center">
+                  <Crown className="w-4 h-4 text-[#F59E0B]" />
+                </div>
+                <div>
+                  <h4 className="text-[13px] font-bold text-[#0F172A] tracking-tight">Upgrade to Gubbi Pro</h4>
+                  <p className="text-[11px] text-[#64748B] mt-0.5 leading-snug">
+                    Unlock unlimited quizzes &amp; multiplayer rooms.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleUpgradeClick}
+                  className="w-full py-2 px-3 rounded-xl bg-[#6C38FF] hover:bg-[#5b2bd9] text-white font-semibold text-[11.5px] shadow-[0px_4px_16px_rgba(108,56,255,0.28)] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span>Upgrade Now</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
             {/* Logout Button */}
             <button

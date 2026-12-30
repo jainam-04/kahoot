@@ -3,6 +3,7 @@ const GameSession = require('../models/GameSession');
 const Quiz = require('../models/Quiz');
 const QRCode = require('qrcode');
 const os = require('os');
+const subscriptionService = require('../services/subscriptionService');
 
 const getLocalIPAddress = () => {
     const interfaces = os.networkInterfaces();
@@ -196,15 +197,30 @@ const joinGame = async (req, res) => {
         }
 
         const escName = cleanName.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
-        let updatedGame = await GameSession.findOneAndUpdate(
-            {
+        let maxPlayersLimit = null;
+        const preCheckSession = await GameSession.findOne({ pin: cleanPin });
+        if (preCheckSession && preCheckSession.hostId) {
+            const hostSub = await subscriptionService.getEffectiveUserSubscription(preCheckSession.hostId, { persistExpiry: true });
+            maxPlayersLimit = hostSub.limits?.maxPlayersPerGame ?? null;
+        }
+
+        let updatedGame = null;
+        if (maxPlayersLimit !== 0) {
+            const atomicFilter = {
                 pin: cleanPin,
                 status: 'waiting',
                 'players.name': { $not: new RegExp('^' + escName + '$', 'i') }
-            },
-            { $push: { players: { name: cleanName, avatar: cleanAvatar, fullName: cleanFullName, mobileNumber: cleanMobile, nickname: cleanNickname, totalScore: 0, answers: [] } } },
-            { new: true }
-        );
+            };
+            if (typeof maxPlayersLimit === 'number' && maxPlayersLimit > 0) {
+                atomicFilter[`players.${maxPlayersLimit - 1}`] = { $exists: false };
+            }
+
+            updatedGame = await GameSession.findOneAndUpdate(
+                atomicFilter,
+                { $push: { players: { name: cleanName, avatar: cleanAvatar, fullName: cleanFullName, mobileNumber: cleanMobile, nickname: cleanNickname, totalScore: 0, answers: [] } } },
+                { new: true }
+            );
+        }
 
         if (!updatedGame) {
             const checkGame = await GameSession.findOne({ pin: cleanPin });
@@ -250,6 +266,14 @@ const joinGame = async (req, res) => {
                 return res.status(400).json({
                     success: false,
                     message: 'This quiz session has ended. Ask host for a new PIN.'
+                });
+            } else if (typeof maxPlayersLimit === 'number' && (checkGame.players?.length || 0) >= maxPlayersLimit) {
+                return res.status(403).json({
+                    success: false,
+                    code: 'PLAN_LIMIT_REACHED',
+                    feature: 'room_capacity',
+                    limit: maxPlayersLimit,
+                    message: `Room capacity reached (${maxPlayersLimit} players on host's current plan). Ask the host to upgrade to Gubbi Pro for unlimited participants.`
                 });
             } else {
                 return res.status(400).json({

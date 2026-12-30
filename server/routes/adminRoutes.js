@@ -13,7 +13,11 @@ const {
     getFaqs,
     createFaq,
     updateFaq,
-    deleteFaq
+    deleteFaq,
+    getPaymentsList,
+    reconcileAdminPayment,
+    manageUserSubscription,
+    getUserSubscriptionAudit
 } = require('../controllers/adminController');
 const { protect, superAdminOnly } = require('../middleware/authMiddleware');
 
@@ -28,6 +32,12 @@ router.get('/hosts', getHostsList);
 router.get('/quizzes', getQuizzesList);
 router.get('/sessions', getSessionsList);
 router.get('/results', getResultsList);
+
+// Payments & Subscription Management
+router.get('/payments', getPaymentsList);
+router.post('/payments/:orderId/reconcile', reconcileAdminPayment);
+router.post('/subscriptions/:userId', manageUserSubscription);
+router.get('/subscriptions/:userId/audit', getUserSubscriptionAudit);
 
 // Subscription Plans CRUD
 router.get('/plans', getPlans);

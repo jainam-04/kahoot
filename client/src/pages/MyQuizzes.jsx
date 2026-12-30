@@ -215,7 +215,14 @@ export default function MyQuizzes() {
         toast.error(res.message || 'Failed to duplicate quiz', { id: 'dup-quiz' });
       }
     } catch (err) {
-      toast.error('Error duplicating quiz', { id: 'dup-quiz' });
+      const code = err?.response?.data?.code;
+      const msg = err?.response?.data?.message;
+      if (code === 'PLAN_LIMIT_REACHED' || code === 'PLAN_FEATURE_RESTRICTED') {
+        toast.error(msg || 'Quiz limit reached. Upgrade to Gubbi Pro.', { id: 'dup-quiz' });
+        setActiveModal('upgrade');
+      } else {
+        toast.error(msg || 'Error duplicating quiz', { id: 'dup-quiz' });
+      }
     }
   };
 
